@@ -1,14 +1,18 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="dragonbaseball">
+<meta name="theme-color" content="#0d1a12"><meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <title>dragonbaseball</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html,body{height:100%;margin:0;background:#0d1a12;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;overflow:hidden}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;height:100%;margin:0;background:#0d1a12;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;overflow:hidden}
 body{display:flex;align-items:center;justify-content:center}
 #w{position:relative;flex:none}
 canvas{width:100%;height:100%;display:block;touch-action:none}
-#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;background:rgba(8,20,12,.9);color:#fff;text-align:center;padding:20px;box-sizing:border-box;overflow:auto}
+#ov{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:12px;background:rgba(8,20,12,.9);color:#fff;text-align:center;padding:20px;box-sizing:border-box;overflow:auto}
 #ov h1{margin:0;font-size:34px;text-shadow:0 3px 10px rgba(0,0,0,.5)}#ov p{margin:0;opacity:.85}
 #ov .help{font-size:13px;line-height:1.7;opacity:.8}
 button{font:bold 18px system-ui,sans-serif;padding:13px 20px;width:min(300px,85%);border:0;border-radius:14px;background:linear-gradient(#ffd54f,#ffb300);color:#2b1d00;cursor:pointer;box-shadow:0 4px 0 #b27d00,0 8px 14px rgba(0,0,0,.35);transition:transform .08s,box-shadow .08s,filter .15s}
@@ -48,7 +52,7 @@ button.room:disabled{background:#455a64;box-shadow:none}
 button.room span:last-child{font-size:13px;opacity:.9}
 .teams button:disabled{opacity:.28}
 #ov.lob{gap:7px;padding:10px 20px}#ov.lob h1{font-size:24px}#ov.lob .code{font-size:34px;line-height:1.1;margin:0}#ov.lob p{font-size:13px}#ov.lob button{padding-top:8px;padding-bottom:8px}#ov.lob>button{flex:none}
-.confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.confetti{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none}
 .confetti i{position:absolute;top:-20px;width:9px;height:14px;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .teams button{box-shadow:0 3px 0 rgba(0,0,0,.45),0 6px 10px rgba(0,0,0,.3);text-shadow:0 1px 3px rgba(0,0,0,.6)}
@@ -112,8 +116,11 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 <div class="row" style="flex-wrap:nowrap"><input id="chatInput" maxlength="60" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send"><button id="chatSend">보내기</button><button id="chatClose" class="s">닫기</button></div></div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+// 구형 iPad Safari(16 미만)에는 둥근 사각형 그리기(roundRect)가 없어서 대신 구현
+if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
+
 'use strict';
-const VERSION='2.4.10';
+const VERSION='2.4.12';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
@@ -387,7 +394,7 @@ function walkOff(){return S.half===1&&S.inn>=S.max&&S.score[0]>S.score[1]}
 function afterCount(){
   if(S.outs>=3)return nextHalf();
   if(walkOff()){say('끝내기!',2);const h=S.hl[S.hl.length-1];if(h)h.tag='끝내기';return gameOver()}}
-function strikeOut(){addOut();recK();S.balls=S.strikes=0;nextBat();dead('삼진 아웃!',1.4);afterCount()}
+function strikeOut(){addOut();recK();S.balls=S.strikes=0;const tm=S.tipK?'파울 팁! 삼진 아웃!':'삼진 아웃!';S.tipK=false;nextBat();dead(tm,1.4);afterCount()}
 function strike(m){S.strikes++;if(S.strikes>=3)return strikeOut();dead(m,.9)}
 function foul(m){if(S.strikes<2)S.strikes++;dead(m||'파울',1)}
 function ballFour(){
@@ -398,7 +405,7 @@ function takeFirst(m){
   S.walks[offense()]++;
   const o=offense(),d=defense(),b=S.bases;
   bStat(o,batIdx(o,S.bi[o])).bb++;pStat(d,S.cp[d]).bb++;
-  if(b[0]){if(b[1]){if(b[2]){const bf=S.score.slice();addRun(1);leadStep(o,bf,S.score.slice(),creditRun(b[2],S.bi[o]));hlAdd(bName(o,S.bi[o])+' '+(m[0]==='몸'?'몸에 맞는 공':'볼넷')+' 밀어내기 · 1점',runTag(bf),'run')}b[2]=b[1]}b[1]=b[0]}
+  if(b[0]){if(b[1]){if(b[2]){const bf=S.score.slice();addRun(1);leadStep(o,bf,S.score.slice(),creditRun(b[2],S.bi[o]));hlAdd(bName(o,S.bi[o])+' '+(m[0]==='몸'?'몸에 맞는 공':m[0]==='고'?'고의사구':'볼넷')+' 밀어내기 · 1점',runTag(bf),'run')}b[2]=b[1]}b[1]=b[0]}
   b[0]=S.bi[o]+1;mark(b[0],false);
   S.balls=S.strikes=0;nextBat();dead(m,1.3);afterCount()}
 
@@ -451,6 +458,14 @@ function drawPk(){
   for(let n=1;n<=4;n++){const uu=Math.max(0,u-n*.07),xx=k.sx+(t[0]-k.sx)*uu,yy=k.sy+(t[1]-k.sy)*uu,zz=3+16*uu*(1-uu);
     g.globalAlpha=.3-n*.06;circle(fx(xx),fy(yy)-zz*.9,3,'#fff')}g.globalAlpha=1;
   drawBall(fx(x),fy(y)-z*.9,4)}
+// AI 감독의 고의사구: 마지막 두 이닝, 1루가 비고 득점권 주자가 있으며 2아웃 미만, 점수차가 크지 않고 다음 타자가 지금 타자보다 약할 때
+function aiIbb(d,o){
+  const key=S.inn*100+S.half*50+S.bi[o]+':'+S.outs;
+  if(S.ibbKey===key)return false;S.ibbKey=key;               // 한 타자에게 한 번만 판단
+  if(S.bases[0]||!(S.bases[1]||S.bases[2])||S.outs>=2||S.inn<S.max-1)return false;
+  const diff=S.score[d]-S.score[o];if(diff>2||diff<-1)return false;
+  const sc=b=>b.con+b.pow,R=roster(S.team[o]).bat,cur=R[batIdx(o,S.bi[o])],nx=R[batIdx(o,(S.bi[o]+1)%9)];
+  return sc(cur)>=150&&sc(nx)<sc(cur)-15&&Math.random()<.7}
 function aiPickoff(){
   if(S.pkTries>=2)return false;
   const bs=[1,2,3].filter(b=>S.bases[b-1]);if(!bs.length)return false;
@@ -461,9 +476,9 @@ function aiPickoff(){
 function pitchEnd(kind,m){
   const st=S.steal?stealers():[];
   if(!st.length||(kind==='ball'&&S.balls>=3)){if(kind==='strike')strike(m);else ballFour();return}
-  let k=false;
+  let k=false;const tk=!!S.tipK;S.tipK=false;
   if(kind==='strike'){S.strikes++;if(S.strikes>=3){addOut();recK();S.balls=S.strikes=0;nextBat();k=true}}else S.balls++;
-  if(k&&S.outs>=3){dead('삼진 아웃!',1.4);return afterCount()}
+  if(k&&S.outs>=3){dead(tk?'파울 팁! 삼진 아웃!':'삼진 아웃!',1.4);return afterCount()}
   S.ph='play';S.t=0;S.pitch=null;S.dist=null;S.dive=null;S.next=null;S.holder=1;S.ctl=1;S.f=newFielders();
   S.ball={type:'steal',foul:false,x:0,y:-9,z:3,vx:0,vy:0,state:'held',u:0,hr:false,relay:false};
   S.r=[];
@@ -472,7 +487,7 @@ function pitchEnd(kind,m){
   IN[0].acts.length=0;IN[1].acts.length=0;
   ai.think=isAI(defense())?AI().think:0;ai.idle=0;
   S.play={held:0,outsBefore:S.outs,runs:0,endT:0,fouled:false,steal:true,k,sc:[],sb:S.score.slice()};
-  say(k?'삼진 아웃! 도루!':m+' 도루!',1.2)}
+  say(k?(tk?'파울 팁! 삼진 아웃! 도루!':'삼진 아웃! 도루!'):m+' 도루!',1.2)}
 
 // ================= 투구 =================
 function throwPitch(){
@@ -530,7 +545,7 @@ function swing(early,x,bx){            // early: 홈 도달까지 남은 시간(
   const bt=curBat(offense()),tol=1+(bt.con-60)/200,pw=1+(bt.pow-60)*.004;   // 컨택: 맞히는 폭 · 파워: 비거리
   const et=early/(TIMING*tol),ex=(x-bx)/(3.6*1.2*tol),q=1-Math.hypot(et,ex);
   if(q<=0)return;                       // 헛스윙: 공이 지나간 뒤 판정
-  if(q<.1)return foul('파울 팁');
+  if(q<.1){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁은 포수가 잡는 스트라이크: 2스트라이크면 삼진
   const ang=side()*early/TIMING*62+(x-bx)*2.5+rand(-14,14);   // 빠르면 당겨치기(우타 좌측 · 좌타 우측), 늦으면 밀어치기
   const r=Math.random();let type,D;
   if(q>.65&&r<.4*pw){type='fly';D=rand(250,330)}
@@ -721,10 +736,8 @@ function checkOuts(){
     //  포스 아웃  : 밀려서 뛰는 주자(타자주자 포함)는 공을 가진 야수가 다음 베이스를 밟으면 아웃. 공이 어디를 갔다 왔든 같음
     //  태그 아웃  : 포스가 아닌 주자(앞 주자가 없어진 뒤, 이미 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃. 베이스를 밟는 것으론 안 됨
     //  귀루 아웃  : 뜬공이 잡혀서 되돌아가는 주자는 떠난 베이스를 공으로 밟아도(어필) 되고 태그해도 아웃. 포스가 아니라 3아웃이어도 그 전에 들어온 점수는 인정
-    // 공이 외야까지 나갔거나 외야수가 잡은 플레이(S.ball.deep)에서는 포스 아웃 없이 태그 아웃만 인정: 외야 안타를 외야수 송구로 1루·2루 포스 아웃시키지 못함
-    const fo=r.forced&&!(S.ball&&S.ball.deep);
-    if((r.retag||fo)&&dist(f.x,f.y,t[0],t[1])<7)putOut(r,r.retag?'귀루 아웃!':'포스 아웃!',fo);
-    else if(dist(f.x,f.y,rx,ry)<(r.slide?TAG_SLIDE:TAG))putOut(r,r.retag?'귀루 아웃!':fo?'포스 아웃!':'태그 아웃!',fo)}}
+    if((r.retag||r.forced)&&dist(f.x,f.y,t[0],t[1])<7)putOut(r,r.retag?'귀루 아웃!':'포스 아웃!',r.forced);
+    else if(dist(f.x,f.y,rx,ry)<(r.slide?TAG_SLIDE:TAG))putOut(r,r.retag?'귀루 아웃!':r.forced?'포스 아웃!':'태그 아웃!',r.forced)}}
 
 // 뜬공을 놓침: 공이 옆으로 튀고 잠깐 동안 다시 잡을 수 없음
 function dropFly(){
@@ -908,12 +921,13 @@ function update(dt){
       const pb=take(o,'pinch');if(pb){pinchHit(o,pb.i);S.hold=false;ai.wait=Math.max(ai.wait,1.2)}
       IN[0].acts.length=0;IN[1].acts.length=0;return}
     if(isAI(d)){ai.wait-=dt;if(ai.wait<.5)S.mx=clamp(S.mx,-3,3);
-      if(ai.wait<=0){aiRelief(d);if(aiPickoff()){ai.wait=rand(.9,1.5)}else{S.sel=Math.floor(Math.random()*PITCH.length);S.mx=rand(-2,2);throwPitch()}}}
+      if(ai.wait<=0){aiRelief(d);if(aiIbb(d,o)){S.steal=false;takeFirst('고의사구!')}else if(aiPickoff()){ai.wait=rand(.9,1.5)}else{S.sel=Math.floor(Math.random()*PITCH.length);S.mx=rand(-2,2);throwPitch()}}}
     else{
       S.mx=clamp(S.mx+IN[d].x*7*dt,-3,3);
       for(let k=0;k<PITCH.length;k++)if(take(d,'p'+k))S.sel=k;
       {const sb=take(d,'sub');if(sb)changePitcher(d,sb.i)}
       for(let k=1;k<=3;k++)if(take(d,'k'+k)){pickoff(k);if(S.ph!=='ready')break}
+      if(S.ph==='ready'&&take(d,'ibb')){S.steal=false;takeFirst('고의사구!')}                // 고의사구: 투구 없이 타자를 1루로
       if(S.ph==='ready'&&take(d,'a'))throwPitch()}
     if(!isAI(o)){S.bx=clamp(S.bx+IN[o].x*16*dt,-7,7);take(o,'a');if(take(o,'st'))toggleSteal();{const pb=take(o,'pinch');if(pb)pinchHit(o,pb.i)}}
     S.f[0].x=S.mx}
@@ -1095,6 +1109,7 @@ function baseButtons(){
     {k:'sl',l:'슬라이딩',s:'E',x:205,y:652,r:33,c:'#ef6c00'}];
   return[{k:'a',l:'던지기',x:396,y:702,r:50,c:'#ffca28'},
     ...(S.ph==='ready'&&S.used[myTeam].length<5?[{k:'psw',l:'투수교체',s:'P',x:256,y:672,w:74,r:20,c:'#6a1b9a'}]:[]),
+    ...(S.ph==='ready'?[{k:'ibb',l:'고의사구',s:'I',x:140,y:672,w:80,r:20,c:'#bf360c'}]:[]),
     ...[1,2,3].filter(b=>S.bases[b-1]).map((b,i)=>({k:'k'+b,l:'견제'+b,s:'ZXC'[b-1],x:196+i*60,y:716,r:27,c:'#6d4c41'})),
     ...[0,1,2,3].map(i=>({k:'p'+i,l:i===2?'체인지':PITCH[i].n,s:String(i+1),x:213+i*62,y:630,r:25,w:58,on:S.sel===i}))]}
 
@@ -1235,6 +1250,7 @@ document.addEventListener('keydown',e=>{
   if(n&&S){if(S.ph==='play')act('b'+n[1]);else if(+n[1]<=PITCH.length)act('p'+(+n[1]-1))}
   if(e.code==='KeyQ')act('sw');
   if(e.code==='KeyB'&&S&&S.ph==='ready'&&offense()===myTeam&&benchOf(myTeam).length)phOpen=!phOpen;
+  if(e.code==='KeyI'&&S&&S.ph==='ready'&&defense()===myTeam)act('ibb');
   if(e.code==='KeyP'&&S&&S.ph==='ready'&&defense()===myTeam&&S.used[myTeam].length<5)pcOpen=!pcOpen;
   {const kk={KeyZ:1,KeyX:2,KeyC:3}[e.code];if(kk&&S&&S.ph==='ready'&&defense()===myTeam)act('k'+kk)}
   if(e.code==='KeyR'&&S&&offense()===myTeam&&S.ph==='ready')act('st');
@@ -1457,7 +1473,7 @@ function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
   <h3>조작</h3><b>투수</b> 1·2·3·4 구종 (직구·커브·체인지업·투심), 스페이스 던지기, 방향키로 공 조종 (▼ 빠르게, ▲ 느리게)<br><b>타자</b> ◀▶ 타격 지점, 스페이스 스윙<br><b>주루</b> 타구 후 스페이스: 진루 ↔ 귀루<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 조이스틱과 버튼
   <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·두산·SSG·한화 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(공 조종)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 122m, 좌우 99m<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
-  <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
+  <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
 function pickLevel(){
   mode='pick';S=null;
