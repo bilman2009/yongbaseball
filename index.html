@@ -134,7 +134,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.4.17';
+const VERSION='2.4.18';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
@@ -414,7 +414,7 @@ function afterCount(){
   if(walkOff()){say('끝내기!',2);const h=S.hl[S.hl.length-1];if(h)h.tag='끝내기';return gameOver()}}
 function strikeOut(){addOut();recK();S.balls=S.strikes=0;const tm=S.tipK?'파울 팁! 삼진 아웃!':'삼진 아웃!';S.tipK=false;nextBat();dead(tm,1.4);afterCount()}
 function strike(m){S.strikes++;if(S.strikes>=3)return strikeOut();dead(m,.9)}
-function foul(m){if(S.hr)return dead(m||'파울',1);if(S.strikes<2)S.strikes++;dead(m||'파울',1)}
+function foul(m){if(S.hr)return derbyOut((m||'파울')+' 아웃');if(S.strikes<2)S.strikes++;dead(m||'파울',1)}
 function ballFour(){
   S.balls++;if(S.balls<4)return dead('볼',.9);
   takeFirst('볼넷!')}
@@ -576,7 +576,7 @@ function stepPitch(dt){
 function swing(early,x,bx){            // early: 홈 도달까지 남은 시간(초)
   const p=S.pitch;p.swung=true;S.sw=.3;if(S.hr)S.hr.swings++;
   if(TUT&&TUT.force&&isAI(offense())){TUT.force=false;TUT.sent=true;startPlay('ground',-.3,100);return}   // 수비 연습: 유격수 쪽 느린 땅볼
-  const bt=curBat(offense()),tol=1+(bt.con-60)/200,pw=1+(bt.pow-60)*.004;   // 컨택: 맞히는 폭 · 파워: 비거리
+  const bt=curBat(offense()),tol=1+(bt.con-60)/200,pw=1+(bt.pow-60)*(S.hr?HR_PWK:.004);   // 컨택: 맞히는 폭 · 파워: 비거리
   const et=early/(TIMING*tol),ex=(x-bx)/(3.6*1.2*tol),q=1-Math.hypot(et,ex);
   if(q<=0)return;                       // 헛스윙: 공이 지나간 뒤 판정
   if(q<.1){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁은 포수가 잡는 스트라이크: 2스트라이크면 삼진
@@ -1511,7 +1511,7 @@ function menu(msg){
 function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
   <h3>조작</h3><b>투수</b> 1·2·3·4 구종 (직구·커브·체인지업·투심), 스페이스 던지기, 방향키로 공 조종 (▼ 빠르게, ▲ 느리게)<br><b>타자</b> ◀▶ 타격 지점, 스페이스 스윙<br><b>주루</b> 타구 후 스페이스: 진루 ↔ 귀루<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 조이스틱과 버튼
-  <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·두산·SSG·한화 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(공 조종)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙은 아웃</b>이고, 파울과 안 친 공은 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
+  <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·두산·SSG·한화 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(공 조종)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
   <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br><b>리드</b>: 1루·2루·3루 주자는 베이스에서 다음 베이스 쪽으로 몇 걸음 떨어져 서요. 리드는 자동으로 잡혀요. 보통은 기본 리드를 잡고, 빠른 주자는 큰 리드를 잡을 때가 있고, 도루 준비 중에는 항상 큰 리드를 잡아요. 리드가 클수록 도루와 진루에 유리하지만 견제사 위험이 커져요. 빠른 주자는 잘 안 잡혀요. 베이스를 떠난 주자는 뜬공이 잡히면 되돌아가야 하고, 리드 중에 태그되면 아웃이에요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
 function pickLevel(){
@@ -1642,10 +1642,11 @@ function drawTutFocus(){
 
 // ================= 홈런레이스 =================
 // 타자 한 명이 투수가 던져 주는 느린 직구(배팅볼)를 쳐서 홈런을 노리는 혼자 하기 모드.
-// 홈런이 아닌 타구와 헛스윙은 아웃, 파울과 안 친 공은 아웃이 아님. 아웃 HR_OUTS개를 다 쓰면 끝.
+// 홈런이 아닌 타구 · 헛스윙 · 파울은 아웃, 안 친 공만 아웃이 아님. 아웃 HR_OUTS개를 다 쓰면 끝.
 const HR_OUTS=10;                                      // 아웃 개수
 const HR_PSPD=.85;                                     // 배팅볼 속도 배율 (일반 투구보다 느림)
 const HR_P=.45;                                        // 좋은 타이밍에 큰 뜬공(홈런 후보)이 될 기본 확률 (일반 경기는 .4)
+const HR_PWK=.0025;                                    // 파워 차이가 비거리·홈런 확률에 주는 영향 (일반 경기는 .004, 약한 타자도 홈런을 칠 수 있게 줄임)
 const HR_KEY='db_hr_best';
 let lastDerby={team:0,bi:0};
 const hrBest=()=>{try{return JSON.parse(localStorage.getItem(HR_KEY)||'null')||{hr:0,dist:0,max:0}}catch(e){return{hr:0,dist:0,max:0}}};
@@ -1678,12 +1679,12 @@ function stepDerby(dt){                                // 인플레이 대신: �
     if(u>=1){
       markDist();
       if(b.hr){b.state='gone';derbyHR()}
-      else if(b.foul)dead('파울',1);
+      else if(b.foul)derbyOut('파울 아웃');
       else derbyOut((b.type==='line'?'직선타 ':'뜬공 ')+'아웃 · '+S.dist+'m')}
   }else if(b.state==='roll'){
     const v=Math.hypot(b.vx,b.vy),nv=Math.max(0,v-ROLL*dt);if(v>0){b.vx*=nv/v;b.vy*=nv/v}
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.z=0;
-    if(S.t>1){if(b.foul)dead('파울',1);else derbyOut('땅볼 아웃')}}}
+    if(S.t>1){if(b.foul)derbyOut('파울 아웃');else derbyOut('땅볼 아웃')}}}
 function drawDerbyHUD(){
   const D=S.hr,bt=curBat(0);
   g.fillStyle='rgba(0,0,0,.55)';g.fillRect(-OX,0,272+OX,128);
