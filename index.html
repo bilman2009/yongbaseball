@@ -134,7 +134,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.4.18';
+const VERSION='2.4.20';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
@@ -158,6 +158,7 @@ function clampField(o,m){                          // 담장 안으로 (m: 담�
 // 비거리 = 타구가 처음 땅(관중석)에 떨어진 지점까지의 거리 (1 단위 = 0.4m)
 // 땅에 닿기 전에 잡힌 공과 땅볼은 표시하지 않음
 const METER=.4;
+const FOULK=.46;                                      // 파울 비율 배율 (맞힌 공 중 파울이 되는 정도. 올리면 파울 증가)
 const FLYMUL=.97;                                   // 뜬공 비거리 배율 (낮출수록 홈런·장타가 줄어듦)
 function markDist(){if(S.dist==null)S.dist=Math.round(Math.hypot(S.ball.x,S.ball.y)*METER)}
 const HANG=.8;                                     // 뜬공이 떠 있는 시간 배율
@@ -580,7 +581,9 @@ function swing(early,x,bx){            // early: 홈 도달까지 남은 시간(
   const et=early/(TIMING*tol),ex=(x-bx)/(3.6*1.2*tol),q=1-Math.hypot(et,ex);
   if(q<=0)return;                       // 헛스윙: 공이 지나간 뒤 판정
   if(q<.1){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁은 포수가 잡는 스트라이크: 2스트라이크면 삼진
-  const ang=side()*early/TIMING*62+(x-bx)*2.5+rand(-14,14);   // 빠르면 당겨치기(우타 좌측 · 좌타 우측), 늦으면 밀어치기
+  let ang=side()*early/TIMING*62+(x-bx)*2.5+rand(-14,14);   // 빠르면 당겨치기(우타 좌측 · 좌타 우측), 늦으면 밀어치기
+  // 파울: 정타(q가 높을수록)일수록 적고, 빗맞을수록 많음. 맞힌 공 중 파울이 약 23%가 되도록 FOULK로 맞춤
+  if(Math.abs(ang)<=45&&Math.random()<clamp((.58*(1-q)+.08)*FOULK*(S.hr?.5:1),0,.75))ang=(Math.sign(ang)||1)*rand(47,80);
   const r=Math.random();let type,D;
   if(q>.65&&r<(S.hr?HR_P:.4)*pw){type='fly';D=rand(250,330)}
   else if(r<.42){type='ground';D=70+q*150+rand(0,40)}
