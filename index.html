@@ -134,18 +134,18 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.4.20';
+const VERSION='2.4.23';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
-const FENCE_C=330,FENCE_S=270,RUNSPD=24*1.1*1.05*1.1*1.05,FSPD=46*.88*.96*.93*1.03*1.05,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05,MOUND=60.5,ZONE=3.3,BODY=11,BODYR=3.2,HITSPD=1.12*1.03*1.03*1.06*1.1*.93,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
+const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05,FSPD=46*.88*.96*.93*1.03*1.05,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05,MOUND=60.5,ZONE=3.3,BODY=11,BODYR=3.2,HITSPD=1.12*1.03*1.03*1.06*1.1*.93,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
      // BODY: 타격 지점에서 타자 몸까지 거리
 const TIMING=.125*1.05;                          // 스윙 타이밍 허용 폭(초)
 // 슬라이딩: 야수는 .3초 몸을 날리고(포구 범위↑) .45초 일어남 / 주자는 베이스 근처에서 빨라지고 태그를 덜 당함
 const DIVE_T=.3,DIVE_UP=.45,SLIDE_NEAR=.25;
 // 파울 지역: 파울 라인에서 FOULW 만큼, 홈 뒤는 BACK 까지. 그 밖은 관중석
 const FOULW=32,BACK=-24,FOULC=FOULW*Math.SQRT2;
-// 펜스 거리: 중앙 132m, 좌우 파울 폴 108m, 그 사이는 부드럽게 이어짐 (th: 중앙에서 벌어진 각도)
+// 펜스 거리: 중앙 125m, 좌우 파울 폴 99m, 그 사이는 부드럽게 이어짐 (th: 중앙에서 벌어진 각도)
 const fenceAt=th=>FENCE_C-(FENCE_C-FENCE_S)*Math.min(1,Math.abs(th)/(Math.PI/4))**2;
 const fenceOf=(x,y)=>fenceAt(Math.atan2(x,y));
 const inField=(x,y)=>y>=BACK&&Math.abs(x)-y<=FOULC&&Math.hypot(x,y)<=fenceOf(x,y);
@@ -165,6 +165,9 @@ const HANG=.8;                                     // 뜬공이 떠 있는 시�
 const RELAY=1.1;                                   // 병살 연결 송구 속도 배율
 const TAG=10,TAG_SLIDE=8;                          // 태그 거리 (슬라이딩 주자는 좁음)
 const CATCH=.8;                                    // 야수 포구 범위 배율
+const INF_CATCH=1.14,INF_IDX=[0,2,3,4,5];           // 내야수(투수·1루·2루·3루·유격수)는 포구 범위가 14% 더 넓음
+const cmI=i=>CATCH*(INF_IDX.includes(i)?INF_CATCH:1),cmF=f=>cmI(S.f.indexOf(f));
+const PWK=.0032;                                    // 파워 차이가 비거리·홈런 확률에 주는 영향 (이전 .004의 80%)
 const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.1;                                   // 뜬공을 놓칠 확률
 // 모든 야수의 송구 속도는 THROW 로 동일
@@ -231,34 +234,36 @@ const GN2='준호우현민훈진석빈환혁규찬수안원영철욱근용범선
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 
 const MINSPD=40;                                         // 모든 선수의 주력 최소값 (표에 더 낮게 적어도 40으로 올려서 씀)
+// 파워 조정: 낮은 선수(55 미만)는 -2, 중간(55~79)은 -5, 높은 선수(80 이상)는 -10 (표에 적힌 값을 기준으로 계산해서 씀)
+const powAdj=p=>p-(p>=80?10:p>=55?5:2);
 // 삼성 라이온즈(0번 팀)는 실제 선수 이름·포지션·좌우타. 능력치는 임의로 정한 값이라 아래 표에서 고치면 돼요
 // [이름, 포지션, 좌우, 컨택, 파워, 주력] — 앞 9명이 주전 타순, 뒤 6명이 교체 선수
 const SAMSUNG={
   bat:[['김지찬','CF','L',78,38,90],['김성윤','RF','L',76,45,82],['박승규','LF','R',66,58,72],['디아즈','1B','L',74,96,45],['최형우','DH','L',82,86,35],
     ['강민호','C','R',72,72,32],['김영웅','3B','L',62,84,58],['이재현','SS','R',68,70,70],['류지혁','2B','L',70,48,64],
     ['윤정빈','RF','L',55,82,44],['전병우','3B','R',58,66,50],['김헌곤','LF','R',66,56,58],['김도환','C','R',54,50,48],['양도근','SS','R',56,40,68],['김현준','CF','L',60,42,66]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:Math.max(MINSPD,a[5])})),
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['원태인',74,88,85],['배찬승',72,74,78],['양창섭',70,64,66],['이승민',66,62,60],['김재윤',80,68,40]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
 // 한화 이글스(8번 팀). 좌우 'S' = 양타. 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름
 const HANWHA={
   bat:[['이도윤','2B','L',78,38,70],['페라자','RF','S',76,84,58],['문현빈','LF','L',82,72,72],['강백호','DH','L',74,86,45],['노시환','3B','R',68,96,35],
     ['채은성','1B','R',72,70,32],['허인서','C','R',62,58,64],['이원석','CF','R',70,48,82],['심우준','SS','R',66,45,90],
     ['최재훈','C','R',66,50,44],['황영묵','SS','L',60,42,66],['하주석','SS','L',58,56,58],['오재원','CF','L',55,40,68],['김태연','LF','R',56,66,50],['이진영','RF','R',54,82,48]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:Math.max(MINSPD,a[5])})),
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['류현진',66,88,78],['김서현',80,62,40],['조동욱',70,68,60],['문동주',74,74,85],['정우주',72,64,66]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
 // 두산 베어스(4번 팀). 능력치 값 묶음은 삼성과 똑같음
 const DOOSAN={
   bat:[['박찬호','SS','R',74,48,82],['김민석','LF','L',72,45,70],['박준순','2B','R',76,70,58],['양의지','C','R',82,86,32],['세베리노','1B','R',70,96,45],
     ['양석환','DH','R',62,84,35],['손아섭','RF','L',78,58,64],['안재석','3B','L',68,72,72],['정수빈','CF','L',66,38,66],
     ['김기연','C','R',66,56,44],['이유찬','SS','R',58,42,68],['오명진','2B','L',60,50,58],['조수행','LF','L',55,40,90],['김대한','RF','R',54,82,50],['박지훈','3B','L',56,66,48]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:Math.max(MINSPD,a[5])})),
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['곽빈',74,74,85],['최민석',66,88,78],['김정우',70,62,60],['김택연',80,68,40],['이영하',72,64,66]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
 // SSG 랜더스(5번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우: 주전→교체 순서대로
 const SSG={
   bat:[['박성한','SS','L',76,45,80],['정준재','2B','L',78,38,88],['구자욱','LF','L',82,86,63],['최정','3B','R',74,96,43],['하인즈','RF','R',62,84,56],
     ['김재환','DH','L',72,72,30],['고명준','1B','R',55,82,42],['조형우','C','R',58,66,48],['최지훈','CF','L',68,70,68],
     ['이지영','C','R',66,56,56],['전의산','1B','L',66,58,70],['안상현','2B','R',56,40,66],['김민준','SS','R',60,42,64],['오태곤','LF','R',70,48,62],['한유섬','RF','L',54,50,46]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:Math.max(MINSPD,a[5])})),
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['김광현',66,88,78],['이로운',80,62,40],['김민',74,74,85],['노경은',70,68,60],['조병헌',72,64,66]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
 const REAL={0:SAMSUNG,4:DOOSAN,5:SSG,8:HANWHA};                   // 실제 선수 이름을 쓰는 팀
 const HAND={L:'좌',R:'우',S:'양'};
@@ -310,7 +315,8 @@ const curBat=t=>batterAt(t,S&&S.bi?S.bi[t]:0);
 const curPit=t=>(S&&S.lu&&S.cp&&roster(S.team[t]).pit[S.cp[t]])||NEUTP;
 // 체력: 투구수가 (20+체력×0.5)구를 넘으면 지치기 시작해 15구 뒤에 최대. 이 기준은 3이닝 경기 기준이고 경기 이닝 수에 비례해서 늘어남 (9이닝이면 3배)
 const fatK=()=>S&&S.max?S.max/3:1;
-function fat(t){if(!S||!S.pcnt||S.hr)return 0;const p=curPit(t),n=S.pcnt[t][S.cp[t]]||0,k=fatK();return Math.max(0,Math.min(1,(n-(20+p.sta*.5)*k)/(15*k)))}   // 0 싱싱 ~ 1 지침
+const FATK=.5;                                       // 지치기 시작하는 투구수 배율 (1이면 (20+체력×0.5)구, .5면 그 절반)
+function fat(t){if(!S||!S.pcnt||S.hr)return 0;const p=curPit(t),n=S.pcnt[t][S.cp[t]]||0,k=fatK();return Math.max(0,Math.min(1,(n-(20+p.sta*.5)*k*FATK)/(15*k)))}   // 0 싱싱 ~ 1 지침
 function nextBat(){const o=offense();S.bi[o]=(S.bi[o]+1)%9;S.pickR[o]=false}
 const batLeft=t=>{const h=curBat(t).h;return h==='L'||(h==='S'&&!S.pickR[t])};
 const spdMul=r=>r.id?1+(batterAt(offense(),r.id-1).spd-60)*.0025:1;
@@ -577,7 +583,7 @@ function stepPitch(dt){
 function swing(early,x,bx){            // early: 홈 도달까지 남은 시간(초)
   const p=S.pitch;p.swung=true;S.sw=.3;if(S.hr)S.hr.swings++;
   if(TUT&&TUT.force&&isAI(offense())){TUT.force=false;TUT.sent=true;startPlay('ground',-.3,100);return}   // 수비 연습: 유격수 쪽 느린 땅볼
-  const bt=curBat(offense()),tol=1+(bt.con-60)/200,pw=1+(bt.pow-60)*(S.hr?HR_PWK:.004);   // 컨택: 맞히는 폭 · 파워: 비거리
+  const bt=curBat(offense()),tol=1+(bt.con-60)/200,pw=1+(bt.pow-60)*(S.hr?HR_PWK:PWK);   // 컨택: 맞히는 폭 · 파워: 비거리
   const et=early/(TIMING*tol),ex=(x-bx)/(3.6*1.2*tol),q=1-Math.hypot(et,ex);
   if(q<=0)return;                       // 헛스윙: 공이 지나간 뒤 판정
   if(q<.1){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁은 포수가 잡는 스트라이크: 2스트라이크면 삼진
@@ -628,13 +634,13 @@ function lineCatch(f,react=0){
   const b=S.ball,from=Math.max(b.u,.13);
   for(let u=from;u<=1;u+=.02){
     const x=b.lx*u,y=b.ly*u,z=4*b.peak*u*(1-u)+3*(1-u);
-    if(z<LZ&&inField(x,y)&&dist(f.x,f.y,x,y)<=FSPD*Math.max(0,(u-b.u)*b.dur-react)+LR*CATCH)return[x,y]}
+    if(z<LZ&&inField(x,y)&&dist(f.x,f.y,x,y)<=FSPD*Math.max(0,(u-b.u)*b.dur-react)+LR*cmF(f))return[x,y]}
   return null}
 // 굴러가는 공을 가장 빨리 만나는 지점과 걸리는 시간
 function chase(f,react=0){
   const b=S.ball,p={x:b.x,y:b.y};let vx=b.vx,vy=b.vy,t=0;
   for(;t<6;t+=.05){
-    if(dist(f.x,f.y,p.x,p.y)<=FSPD*Math.max(0,t-react)+7*CATCH)return[p.x,p.y,t];
+    if(dist(f.x,f.y,p.x,p.y)<=FSPD*Math.max(0,t-react)+7*cmF(f))return[p.x,p.y,t];
     const v=Math.hypot(vx,vy),nv=Math.max(0,v-ROLL*.05);if(v>0){vx*=nv/v;vy*=nv/v}
     p.x+=vx*.05;p.y+=vy*.05;
     if(!b.foul&&clampField(p,3)){vx*=-.3;vy*=-.3}}
@@ -845,13 +851,13 @@ function stepPlay(dt){
     // 포구
     if(b.state==='air'&&b.u>.12&&b.z<(b.type==='line'?LZ:13)&&inField(b.x,b.y)&&!b.pass){
       for(let i=0;i<9;i++){const f=S.f[i];
-        if(dist(f.x,f.y,b.x,b.y)<(diving(i)?14:i===S.ctl?9:4.5)*CATCH){
+        if(dist(f.x,f.y,b.x,b.y)<(diving(i)?14:i===S.ctl?9:4.5)*cmI(i)){
           if(b.type==='fly'&&Math.random()<DROP){dropFly();break}
           hold(i);const br=S.r.find(r=>r.batter);
           S.play.caught=true;tagUp();
           if(!br.done)putOut(br,b.foul?'파울 플라이 아웃!':'플라이 아웃!',true);b.foul=false;break}}
     }else if(b.state==='roll'&&!b.foul&&!(b.loose>S.t)){
-      for(let i=0;i<9;i++){const f=S.f[i];if(dist(f.x,f.y,b.x,b.y)<(diving(i)?13:i===S.ctl?8:5.5)*CATCH){hold(i);break}}}
+      for(let i=0;i<9;i++){const f=S.f[i];if(dist(f.x,f.y,b.x,b.y)<(diving(i)?13:i===S.ctl?8:5.5)*cmI(i)){hold(i);break}}}
   }
   if(S.holder>=0){const f=S.f[S.holder];b.x=f.x;b.y=f.y;b.z=3}
 
@@ -884,7 +890,7 @@ function stepPlay(dt){
   }else if(S.holder<0){
     // AI 야수: 아슬아슬한 뜬공·직선타에 몸을 날림
     const f=S.f[S.ctl],dd=dist(f.x,f.y,b.x,b.y);
-    if(b.state==='air'&&b.u>.82&&b.z<16&&dd>9*CATCH&&dd<18*CATCH&&!S.dive&&Math.random()<dt*AI().field*4)dive(0,0)
+    if(b.state==='air'&&b.u>.82&&b.z<16&&dd>9*cmF(f)&&dd<18*cmF(f)&&!S.dive&&Math.random()<dt*AI().field*4)dive(0,0)
   }else if(!(S.dive&&S.dive.i===S.holder)){
     ai.think-=dt;
     if(ai.think<=0){
@@ -1649,7 +1655,7 @@ function drawTutFocus(){
 const HR_OUTS=10;                                      // 아웃 개수
 const HR_PSPD=.85;                                     // 배팅볼 속도 배율 (일반 투구보다 느림)
 const HR_P=.45;                                        // 좋은 타이밍에 큰 뜬공(홈런 후보)이 될 기본 확률 (일반 경기는 .4)
-const HR_PWK=.0025;                                    // 파워 차이가 비거리·홈런 확률에 주는 영향 (일반 경기는 .004, 약한 타자도 홈런을 칠 수 있게 줄임)
+const HR_PWK=.002;                                     // 파워 차이가 비거리·홈런 확률에 주는 영향 (일반 경기는 .004, 약한 타자도 홈런을 칠 수 있게 줄임)
 const HR_KEY='db_hr_best';
 let lastDerby={team:0,bi:0};
 const hrBest=()=>{try{return JSON.parse(localStorage.getItem(HR_KEY)||'null')||{hr:0,dist:0,max:0}}catch(e){return{hr:0,dist:0,max:0}}};
