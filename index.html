@@ -126,7 +126,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 <div id="w"><canvas id="c" width="480" height="760"></canvas><button id="gear" aria-label="설정" title="설정 (Esc)" hidden>⚙️</button><button id="tskip" hidden>⏭ 튜토리얼 종료</button><div id="ov"></div>
 <div id="toast"></div><button id="chatBtn" aria-label="채팅" title="채팅 (T)" hidden>💬</button>
 <div id="chatBox" hidden><div id="chatLog"></div>
-<div class="row" id="chatQuick"><button class="s">ㅋㅋㅋ</button><button class="s">나이스!</button><button class="s">잠깐만</button><button class="s">준비됐어</button><button class="s">한 판 더!</button></div>
+<div class="row" id="chatQuick"><button class="s">ㅋㅋㅋ</button><button class="s">나이스!</button><button class="s">잠깐만</button><button class="s">준비됐어</button><button class="s">한 판 더!</button><button class="s">아니</button><button class="s">렉 걸렸어</button><button class="s">아깝다</button><button class="s">미안해</button><button class="s">수고했어</button></div>
 <div class="row" style="flex-wrap:nowrap"><input id="chatInput" maxlength="60" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send"><button id="chatSend">보내기</button><button id="chatClose" class="s">닫기</button></div></div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
@@ -134,7 +134,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.4.23';
+const VERSION='2.4.24';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
