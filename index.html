@@ -170,7 +170,7 @@ const INF_CATCH=1.14,INF_IDX=[0,2,3,4,5];           // 내야수(투수·1루·2
 const cmI=i=>CATCH*(INF_IDX.includes(i)?INF_CATCH:1),cmF=f=>cmI(S.f.indexOf(f));
 const PWK=.0032;                                    // 파워 차이가 비거리·홈런 확률에 주는 영향 (이전 .004의 80%)
 const PSPD=.96;                                    // 투구 속도 배율
-const DROP=.1;                                   // 뜬공을 놓칠 확률
+const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
 const throwSpd=i=>THROW;
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
@@ -178,7 +178,7 @@ const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
 const HOME_POS=[[0,MOUND*IF],[0,-9],[68*IF,80*IF],[34*IF,128*IF],[-68*IF,80*IF],[-34*IF,128*IF],[-125,185],[0,220],[125,185]];
 // bx: 옆으로 휘는 크기 · sh: 휘는 모양(1 중간에 크게 휘었다 돌아옴, 2 막판에 꺾임) · zp: 높이 변화 지수(클수록 막판에 떨어짐) · bz: 처음에 떠오르는 크기
-const PITCH=[{n:'직구',T:.992,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.19,bx:0,sh:1,zp:1.7,bz:0},{n:'투심',T:1.013,bx:3.2,sh:2,zp:1.25,bz:0}];
+const PITCH=[{n:'직구',T:.992,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.19,bx:0,sh:1,zp:1.7,bz:0},{n:'투심',T:1.013,bx:1.55,sh:2,zp:1.25,bz:0}];
 
 // [이름, 짧은 이름, 색]
 const TEAMS=[['삼성 라이온즈','삼성','#074ca1'],['kt 위즈','kt','#000000'],['KIA 타이거즈','KIA','#ea0029'],['LG 트윈스','LG','#c30452'],
@@ -245,28 +245,28 @@ const SAMSUNG={
     ['강민호','C','R',72,72,32],['김영웅','3B','L',62,84,58],['이재현','SS','R',68,70,70],['류지혁','2B','L',70,48,64],
     ['윤정빈','RF','L',55,82,44],['전병우','3B','R',58,66,50],['김헌곤','LF','R',66,56,58],['김도환','C','R',54,50,48],['양도근','SS','R',56,40,68],['김현준','CF','L',60,42,66]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
-  pit:[['원태인',74,88,85],['배찬승',72,74,78],['양창섭',70,64,66],['이승민',66,62,60],['김재윤',80,68,40]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
+  pit:[['원태인',74,88,85,'R'],['배찬승',72,74,78,'L'],['양창섭',70,64,66,'R'],['이승민',66,62,60,'L'],['김재윤',80,68,40,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 한화 이글스(8번 팀). 좌우 'S' = 양타. 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름
 const HANWHA={
   bat:[['이도윤','2B','L',78,38,70],['페라자','RF','S',76,84,58],['문현빈','LF','L',82,72,72],['강백호','DH','L',74,86,45],['노시환','3B','R',68,96,35],
     ['채은성','1B','R',72,70,32],['허인서','C','R',62,58,64],['이원석','CF','R',70,48,82],['심우준','SS','R',66,45,90],
     ['최재훈','C','R',66,50,44],['황영묵','SS','L',60,42,66],['하주석','SS','L',58,56,58],['오재원','CF','L',55,40,68],['김태연','LF','R',56,66,50],['이진영','RF','R',54,82,48]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
-  pit:[['류현진',66,88,78],['김서현',80,62,40],['조동욱',70,68,60],['문동주',74,74,85],['정우주',72,64,66]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
+  pit:[['류현진',66,88,78,'L'],['김서현',80,62,40,'R'],['조동욱',70,68,60,'L'],['문동주',74,74,85,'R'],['정우주',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 두산 베어스(4번 팀). 능력치 값 묶음은 삼성과 똑같음
 const DOOSAN={
   bat:[['박찬호','SS','R',74,48,82],['김민석','LF','L',72,45,70],['박준순','2B','R',76,70,58],['양의지','C','R',82,86,32],['세베리노','1B','R',70,96,45],
     ['양석환','DH','R',62,84,35],['손아섭','RF','L',78,58,64],['안재석','3B','L',68,72,72],['정수빈','CF','L',66,38,66],
     ['김기연','C','R',66,56,44],['이유찬','SS','R',58,42,68],['오명진','2B','L',60,50,58],['조수행','LF','L',55,40,90],['김대한','RF','R',54,82,50],['박지훈','3B','L',56,66,48]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
-  pit:[['곽빈',88,74,85],['최민석',66,88,78],['김정우',70,62,60],['김택연',80,68,40],['이영하',72,64,66]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
+  pit:[['곽빈',88,74,85,'R'],['최민석',66,88,78,'R'],['김정우',70,62,60,'R'],['김택연',80,68,40,'R'],['이영하',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // SSG 랜더스(5번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우: 주전→교체 순서대로
 const SSG={
   bat:[['박성한','SS','L',76,45,80],['정준재','2B','L',78,38,88],['구자욱','LF','L',82,86,63],['최정','3B','R',74,96,43],['하인즈','RF','R',62,84,56],
     ['김재환','DH','L',72,72,30],['고명준','1B','R',55,82,42],['조형우','C','R',58,66,48],['최지훈','CF','L',68,70,68],
     ['이지영','C','R',66,56,56],['전의산','1B','L',66,58,70],['안상현','2B','R',56,40,66],['김민준','SS','R',60,42,64],['오태곤','LF','R',70,48,62],['한유섬','RF','L',54,50,46]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
-  pit:[['김광현',66,88,78],['이로운',80,62,40],['김민',74,74,85],['노경은',70,68,60],['조병헌',72,64,66]].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3]}))};
+  pit:[['김광현',66,88,78,'L'],['이로운',80,62,40,'R'],['김민',74,74,85,'R'],['노경은',70,68,60,'R'],['조병헌',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 const REAL={0:SAMSUNG,4:DOOSAN,5:SSG,8:HANWHA};                   // 실제 선수 이름을 쓰는 팀
 const HAND={L:'좌',R:'우',S:'양'};
 const ROS={};
@@ -294,9 +294,9 @@ function roster(id){
     const v=sh(PT.map(p=>p.vel)),c=sh(PT.map(p=>p.ctl)),e=sh(PT.map(p=>p.sta));
     const cost=srt(v.map((x,i)=>x+c[i]+e[i])).reduce((t,x,i)=>t+(x-tp[i])**2,0);
     if(cost<bc){bc=cost;pb=[v,c,e]}}
-  const pit=nm.slice(15).map((n,i)=>({n,vel:pb[0][i],ctl:pb[1][i],sta:pb[2][i]})).sort((x,y)=>(y.vel+y.ctl+y.sta)-(x.vel+x.ctl+x.sta));
+  const pit=nm.slice(15).map((n,i)=>({n,vel:pb[0][i],ctl:pb[1][i],sta:pb[2][i],h:R()<.28?'L':'R'})).sort((x,y)=>(y.vel+y.ctl+y.sta)-(x.vel+x.ctl+x.sta));
   return ROS[id]={bat,pit}}
-const NEUT={n:'',h:'R',con:60,pow:60,spd:60},NEUTP={n:'',vel:60,ctl:60,sta:60};
+const NEUT={n:'',h:'R',con:60,pow:60,spd:60},NEUTP={n:'',vel:60,ctl:60,sta:60,h:'R'};
 function validLU(v){return!!v&&Array.isArray(v.order)&&v.order.length===9&&new Set(v.order).size===9&&v.order.every(i=>Number.isInteger(i)&&i>=0&&i<15)&&Number.isInteger(v.sp)&&v.sp>=0&&v.sp<5}
 function autoLU(id){
   if(REAL[id])return{order:[0,1,2,3,4,5,6,7,8],sp:0};   // 실제 명단 팀: 주전 순서 그대로, 첫 번째 투수가 선발
@@ -550,7 +550,7 @@ function throwPitch(){
   S.pid++;S.pcnt[d][S.cp[d]]++;if(!S.plog||(!S.balls&&!S.strikes))S.plog=[];   // 이 타석에서 던진 공들의 도착 위치
   const E=(S.hr?.5:1)*PERR/cm*(isAI(d)&&!S.hr?clamp(1/AI().steer,.7,1.6):1);                          // 제구 오차: 제구가 낮고 지칠수록 커짐
   const tx=clamp(S.mx,-6,6),tz=clamp(S.mz,-7,7);
-  S.pitch={id:S.pid,k,t:0,y:MOUND,x:tx*.3,z:REL_Z,x0:tx*.3,z0:REL_Z,tx,tz,fx:clamp(tx+rand(-E,E),-9,9),fz:clamp(tz+rand(-E,E),-9,9),sg:Math.random()<.5?1:-1,hist:[],swung:false,over:0,px:null,pz:null};
+  S.pitch={id:S.pid,k,t:0,y:MOUND,x:tx*.3+(pt.h==='L'?-0.35:0.35),z:REL_Z,x0:tx*.3+(pt.h==='L'?-0.35:0.35),z0:REL_Z,tx,tz,arm:pt.h||'R',fx:clamp(tx+rand(-E,E),-9,9),fz:clamp(tz+rand(-E,E),-9,9),sg:pt.h==='L'?-1:1,hist:[],swung:false,over:0,px:null,pz:null};
   S.ph='pitch';
   // AI 타자 계획
   ai.dt=(Math.random()+Math.random()+Math.random()-1.5)*AI().timing;ai.swing=null;
@@ -842,9 +842,15 @@ function stepPlay(dt){
     b.x=b.sx+(t[0]-b.sx)*u;b.y=b.sy+(t[1]-b.sy)*u;b.z=3+14*u*(1-u);
     if(u>=1){
       let who=-1,wd=16;for(let i=0;i<9;i++){const dd=dist(S.f[i].x,S.f[i].y,t[0],t[1]);if(i!==b.by&&dd<wd){wd=dd;who=i}}
-      if(who>=0){S.f[who].x=t[0];S.f[who].y=t[1];hold(who);b.relay=true;
-        if(isAI(d))ai.think=Math.min(ai.think,AI().think*.3);
-        checkOuts()}                                  // 바로 이어 던져도 이 베이스의 아웃은 먼저 판정
+      if(who>=0){S.f[who].x=t[0];S.f[who].y=t[1];
+        if(Math.random()<.01){                       // 송구를 받는 야수의 포구 실책 (1%)
+          S.errs[d]++;P.error=true;say('송구 포구 실책!',1.2);
+          const dx=t[0]-b.sx,dy=t[1]-b.sy,m=Math.hypot(dx,dy)||1;
+          b.state='roll';b.x=t[0];b.y=t[1];b.z=0;b.vx=dx/m*30;b.vy=dy/m*30;b.loose=S.t+.7;
+          S.holder=-1;S.ctl=who;reselect();
+        }else{hold(who);b.relay=true;
+          if(isAI(d))ai.think=Math.min(ai.think,AI().think*.3);
+          checkOuts()}}                                  // 바로 이어 던져도 이 베이스의 아웃은 먼저 판정
       else{b.state='roll';b.vx=(t[0]-b.sx)/b.dur*.2;b.vy=(t[1]-b.sy)/b.dur*.2}}}
   if(P.fouled){S.r=[];return foul(inField(b.x,b.y)?'파울':'파울 · 관중석')}
 
@@ -1148,11 +1154,13 @@ function drawPitchView(){
         g.fillStyle=dc.fill;g.beginPath();g.roundRect(X0-2.6*U+sw_,Y(10),5.2*U,Y(1.6)-Y(10),U);g.fill();
     g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.roundRect(X0-2.6*U+sw_,Y(10),2.2*U,Y(1.6)-Y(10),U);g.fill();
     g.fillStyle='#222';g.fillRect(X0-2.6*U+sw_,Y(2.6),5.2*U,.6*U);
-    // 글러브 팔
-    g.lineCap='round';g.strokeStyle=dc.fill;g.lineWidth=1.5*U;g.beginPath();g.moveTo(X0-2.2*U,Y(9));g.lineTo(X0-3.4*U,Y(6.6)+(1-e)*0);g.stroke();
-    circle(X0-3.5*U,Y(6.3),1.5*U,'#7b4a22');
+    // 투수의 손잡이에 따라 던지는 팔과 글러브 팔의 좌우를 먼저 결정
+    const armSide=p&&p.arm==='L'?-1:1;
+    // 글러브 팔은 던지는 팔의 반대쪽
+    g.lineCap='round';g.strokeStyle=dc.fill;g.lineWidth=1.5*U;g.beginPath();g.moveTo(X0-armSide*2.2*U,Y(9));g.lineTo(X0-armSide*3.4*U,Y(6.6)+(1-e)*0);g.stroke();
+    circle(X0-armSide*3.5*U,Y(6.3),1.5*U,'#7b4a22');
     // 던지는 팔
-    const sx=X0+2.2*U,sy=Y(9.2),a=p?-2.5+3.75*e:.9,L=5*U,hx=sx+Math.cos(a)*L,hy=sy+Math.sin(a)*L;
+    const sx=X0+armSide*2.2*U,sy=Y(9.2),a=(p?-2.5+3.75*e:.9)*armSide,L=5*U,hx=sx+Math.cos(a)*L,hy=sy+Math.sin(a)*L;
     g.strokeStyle=dc.fill;g.lineWidth=1.5*U;g.beginPath();g.moveTo(sx,sy);g.lineTo(hx,hy);g.stroke();g.lineCap='butt';
     circle(hx,hy,1.15*U,skin);if(!p||p.t<.12)circle(hx+.3*U,hy+.3*U,.95*U,'#fff');
     // 머리 · 모자
