@@ -134,7 +134,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.16.0';
+const VERSION='2.18.0';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
@@ -178,7 +178,7 @@ const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
 const HOME_POS=[[0,MOUND*IF],[0,-9],[68*IF,80*IF],[34*IF,128*IF],[-68*IF,80*IF],[-34*IF,128*IF],[-125,185],[0,220],[125,185]];
 // bx: 옆으로 휘는 크기 · sh: 휘는 모양(1 중간에 크게 휘었다 돌아옴, 2 막판에 꺾임) · zp: 높이 변화 지수(클수록 막판에 떨어짐) · bz: 처음에 떠오르는 크기
-const PITCH=[{n:'직구',T:.95,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.19,bx:0,sh:1,zp:1.7,bz:0},{n:'투심',T:1.013,bx:3.2,sh:2,zp:1.25,bz:0}];
+const PITCH=[{n:'직구',T:.992,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.19,bx:0,sh:1,zp:1.7,bz:0},{n:'투심',T:1.013,bx:3.2,sh:2,zp:1.25,bz:0}];
 
 // [이름, 짧은 이름, 색]
 const TEAMS=[['삼성 라이온즈','삼성','#074ca1'],['kt 위즈','kt','#000000'],['KIA 타이거즈','KIA','#ea0029'],['LG 트윈스','LG','#c30452'],
@@ -1097,7 +1097,9 @@ function bake(key,h,useOX,paint){
   if(!e||e.sig!==sig){
     if(!e)e=BK[key]={c:document.createElement('canvas')};
     e.sig=sig;e.c.width=Math.max(1,Math.ceil(W*r));e.c.height=Math.max(1,Math.ceil(h*r));
-    const gm=g;g=e.c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.translate(useOX?OX:0,0);
+    const gm=g,cx=e.c.getContext('2d');
+    if(!cx){e.sig=null;g.save();paint();g.restore();return}   // 오프스크린 불가: 그냥 직접 그림
+    g=cx;g.setTransform(r,0,0,r,0,0);g.translate(useOX?OX:0,0);
     try{paint()}finally{g=gm}}
   g.drawImage(e.c,useOX?-OX:0,0,W,h)}
 const sc3=d=>1/(1+Math.max(d,-8)/D0);
@@ -2173,7 +2175,7 @@ ov.addEventListener('click',e=>{
   else if(k==='back'){leave();menu()}});
 
 let last=performance.now(),sendT=0;
-function loop(now){
+function loopBody(now){
   perfWatch((now-last)/1000);const dt=clamp((now-last)/1000,0,.05);last=now;
   const[x,y]=settingsOpen?[0,0]:localAxis();IN[myTeam].x=x;IN[myTeam].y=y;
   const guest=mode==='online'&&net&&!net.host;
@@ -2190,7 +2192,19 @@ function loop(now){
   if(S&&S.ph!=='over'&&waiting()){                  // 상대를 기다리는 안내
     g.fillStyle='rgba(0,0,0,.72)';g.fillRect(0,H/2-62,W,100);
     text(net.down?'다시 연결하는 중…':'상대가 잠시 자리를 비웠어요',W/2,H/2-18,22,'#ffca28');
-    text('게임은 멈춰 있고, 돌아오면 이어져요',W/2,H/2+16,15)}
+    text('게임은 멈춰 있고, 돌아오면 이어져요',W/2,H/2+16,15)}}
+// 한 프레임에서 오류가 나도 게임이 통째로 멈추지 않게: 오류는 화면 아래에 잠깐 표시하고 다음 프레임을 계속 돌림
+let errN=0,errBox=null,errTm=0;
+function showErr(e){
+  try{console.error(e);if(!errBox){errBox=document.createElement('div');errBox.style.cssText='position:fixed;left:4px;right:4px;bottom:4px;z-index:99;font:11px/1.3 system-ui,sans-serif;color:#ff8a80;background:rgba(0,0,0,.75);padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre-wrap;word-break:break-all';document.body.appendChild(errBox)}
+    const st=String(e&&e.stack||e).split('\n').slice(0,3).join(' ← ');errBox.textContent='⚠ 오류 (캡처해서 알려주세요) '+VERSION+': '+st.slice(0,300);errBox.hidden=false;
+    clearTimeout(errTm);errTm=setTimeout(()=>{errBox.hidden=true},12000)}catch(_){}}
+function loop(now){
+  try{loopBody(now);errN=0}
+  catch(e){
+    showErr(e);
+    if(++errN>=5){errN=0;try{if(S&&S.ph!=='over'){g.setTransform(1,0,0,1,0,0);toReady()}}catch(_){}}   // 연속 오류: 이번 타석을 접고 준비 상태로 복구
+  }
   requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
 </script></body></html>
