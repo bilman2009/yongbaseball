@@ -134,7 +134,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.15.0';
+const VERSION='2.16.0';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
@@ -597,6 +597,7 @@ function revealSpd(p){
   if(!p||p.sv||!p.vy)return;p.sv=1;const d=defense(),mine=d===myTeam&&!isAI(d);
   spd={s:Math.round(p.vy*2.4)+'km/h'+(mine?' · '+PITCH[p.k].n:''),t:performance.now()}}
 function spdWatch(){const p=S&&S.pitch;if(p&&!p.sv&&p.vy){const d=defense();if((d===myTeam&&!isAI(d))||p.swung||p.px!=null)revealSpd(p)}}
+const TIPQ=.03;                       // 파울 팁 기준: 맞힌 공의 정타도(q)가 이 값 미만일 때만 (예전 .1 → 파울 팁이 너무 많았음)
 function swing(early,x,bx,z,bz){       // early: 홈 도달까지 남은 시간(초) · (x,z): 공 위치 · (bx,bz): 방망이 원 위치
   const p=S.pitch;p.swung=true;revealSpd(p);S.sw=.3;if(S.hr)S.hr.swings++;
   if(TUT&&TUT.force&&isAI(offense())){TUT.force=false;TUT.sent=true;startPlay('ground',-.3,100);return}   // 수비 연습: 유격수 쪽 느린 땅볼
@@ -604,7 +605,7 @@ function swing(early,x,bx,z,bz){       // early: 홈 도달까지 남은 시간(
   const R=HITR*tol,et=early/(TIMING*tol),dd=Math.hypot(x-bx,z-bz)/R,q=1-Math.hypot(et,dd);     // 방망이 원 안에 공이 있고 타이밍이 맞을수록 정타
   const lift=clamp((bz-z)/R,-1,1);                       // 공보다 방망이가 위면 뜬공, 아래면 땅볼 쪽
   if(q<=0)return;                       // 헛스윙: 공이 지나간 뒤 판정
-  if(q<.1){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁은 포수가 잡는 스트라이크: 2스트라이크면 삼진
+  if(q<TIPQ){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁(포수가 잡음)은 아주 살짝 스친 경우만: 2스트라이크면 삼진 · 그보다 빗맞은 공은 일반 타구 판정(파울이 많이 나옴)
   let ang=side()*early/TIMING*62+(x-bx)*4.5+rand(-14,14);   // 빠르면 당겨치기(우타 좌측 · 좌타 우측), 늦으면 밀어치기
   // 파울: 정타(q가 높을수록)일수록 적고, 빗맞을수록 많음. 맞힌 공 중 파울이 약 23%가 되도록 FOULK로 맞춤
   if(Math.abs(ang)<=45&&Math.random()<clamp((.58*(1-q)+.08)*FOULK*(S.hr?.5:1),0,.75))ang=(Math.sign(ang)||1)*rand(47,80);
