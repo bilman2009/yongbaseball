@@ -178,7 +178,7 @@ const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
 const HOME_POS=[[0,MOUND*IF],[0,-9],[68*IF,80*IF],[34*IF,128*IF],[-68*IF,80*IF],[-34*IF,128*IF],[-125,185],[0,220],[125,185]];
 // bx: 옆으로 휘는 크기 · sh: 휘는 모양(1 중간에 크게 휘었다 돌아옴, 2 막판에 꺾임) · zp: 높이 변화 지수(클수록 막판에 떨어짐) · bz: 처음에 떠오르는 크기
-const PITCH=[{n:'직구',T:.992,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.19,bx:0,sh:1,zp:1.7,bz:0},{n:'투심',T:1.013,bx:1.55,sh:2,zp:1.25,bz:0}];
+const PITCH=[{n:'직구',T:.992,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.30,bx:1.15,sh:2,zp:2.35,bz:0},{n:'투심',T:1.013,bx:1.55,sh:2,zp:1.25,bz:0}];
 
 // [이름, 짧은 이름, 색]
 const TEAMS=[['삼성 라이온즈','삼성','#074ca1'],['kt 위즈','kt','#000000'],['KIA 타이거즈','KIA','#ea0029'],['LG 트윈스','LG','#c30452'],
@@ -560,11 +560,11 @@ function stepPitch(dt){
   const p=S.pitch,d=defense();
   p.t+=dt;
   const pt=curPit(d),fv=fat(d),vm=(1+(pt.vel-60)*.002)*(1-.08*fv)*(S.hr?HR_PSPD:1),cm=(1+(pt.ctl-60)*.006)*(1-.3*fv);   // 구속 · 제구(피로하면 둘 다 하락)
-  const vy=MOUND/PITCH[p.k].T*PSPD*vm;
+  const vy=MOUND/PITCH[p.k].T*PSPD*vm+(p.k===2?8/2.4:0); // 체인지업 평균 구속 +8km/h 보정
   const py=p.y;p.y-=vy*dt;p.vy=vy;
   const T=PITCH[p.k],u=clamp(1-p.y/MOUND,0,1);
   p.x=p.fx+(p.x0-p.fx)*(1-u)+p.sg*T.bx*(T.sh===1?4*u*(1-u):6.75*u*u*(1-u));          // 옆으로 휘는 변화구
-  p.z=p.fz+(p.z0-p.fz)*(1-Math.pow(u,T.zp))+T.bz*4*u*(1-u);                           // 높이: 막판에 떨어짐
+  p.z=p.fz+(p.z0-p.fz)*(1-Math.pow(u,T.zp))+T.bz*4*u*(1-u)-(p.k===2?5.5*u*u*u*(1-u):0); // 체인지업은 느린 구속·팔 쪽 페이드와 늦은 낙폭을 추가
   if(py>0&&p.y<=0){p.px=p.x;p.pz=p.z;revealSpd(p);(S.plog||(S.plog=[])).push([p.x,p.z,p.k])}
   p.hist.push([p.t,p.x,p.y,vy,p.z]);
   // 타자
