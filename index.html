@@ -134,7 +134,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.18.0';
+const VERSION='2.19.0';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
@@ -592,11 +592,11 @@ function stepPitch(dt){
     else if(inZone(p.px,p.pz))pitchEnd('strike','스트라이크!');
     else pitchEnd('ball','볼')}}}
 // 구속 표시: 내가 투수면 던지는 순간 · 내가 타자면 스윙했거나 공이 지나간(포구된) 뒤에
-let spd=null;
+let spd=null,spdId=-1;                  // 이 기기에서 이미 보여준 투구 번호 (온라인에서 상대 기기 값과 섞이지 않게 pitch 객체에 저장하지 않음)
 function revealSpd(p){
-  if(!p||p.sv||!p.vy)return;p.sv=1;const d=defense(),mine=d===myTeam&&!isAI(d);
+  if(!p||spdId===p.id||!p.vy)return;spdId=p.id;const d=defense(),mine=d===myTeam&&!isAI(d);
   spd={s:Math.round(p.vy*2.4)+'km/h'+(mine?' · '+PITCH[p.k].n:''),t:performance.now()}}
-function spdWatch(){const p=S&&S.pitch;if(p&&!p.sv&&p.vy){const d=defense();if((d===myTeam&&!isAI(d))||p.swung||p.px!=null)revealSpd(p)}}
+function spdWatch(){if(S&&S.pid===0)spdId=-1;const p=S&&S.pitch;if(p&&spdId!==p.id&&p.vy){const d=defense();if((d===myTeam&&!isAI(d))||p.swung||p.px!=null)revealSpd(p)}}
 const TIPQ=.03;                       // 파울 팁 기준: 맞힌 공의 정타도(q)가 이 값 미만일 때만 (예전 .1 → 파울 팁이 너무 많았음)
 function swing(early,x,bx,z,bz){       // early: 홈 도달까지 남은 시간(초) · (x,z): 공 위치 · (bx,bz): 방망이 원 위치
   const p=S.pitch;p.swung=true;revealSpd(p);S.sw=.3;if(S.hr)S.hr.swings++;
@@ -1104,6 +1104,7 @@ function bake(key,h,useOX,paint){
   g.drawImage(e.c,useOX?-OX:0,0,W,h)}
 const sc3=d=>1/(1+Math.max(d,-8)/D0);
 function P3(x,z,d){const s=sc3(d);return[240+x*XS*s,YH+(YC-z*XS-YH)*s,s]}
+let rtId=-1,rtT=0;
 function drawPitchView(){
   const p=S.pitch,oc=kit(offense()),dc=kit(defense()),sd=side(),bt=curBat(offense());
   const tm=performance.now()/1000,skin='#f1c9a5';
@@ -1230,8 +1231,8 @@ function drawPitchView(){
       const bg=g.createRadialGradient(b[0],b[1],r*.4,b[0],b[1],r*2.4);bg.addColorStop(0,'rgba(255,255,255,.4)');bg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bg;g.beginPath();g.arc(b[0],b[1],r*2.4,0,7);g.fill();
       g.save();g.translate(b[0],b[1]);g.rotate(p.t*(p.k===1?26:p.k===2?8:p.k===0?18:20)*p.sg);drawBall(0,0,r);g.restore()}
     if(p.px!=null){                                     // ABS 판정 위치 + 퍼지는 물결
-      if(!p.rt)p.rt=performance.now();
-      const q=P3(p.px,p.pz,0),ok=inZone(p.px,p.pz),ag=(performance.now()-p.rt)/1000,col=ok?'#76ff03':'#ff5252';
+      if(rtId!==p.id){rtId=p.id;rtT=performance.now()}      // 판정 물결 시작 시각: 이 기기 시계로만 (온라인에서 상대 시계가 섞이면 반지름이 음수가 됨)
+      const q=P3(p.px,p.pz,0),ok=inZone(p.px,p.pz),ag=Math.max(0,(performance.now()-rtT)/1000),col=ok?'#76ff03':'#ff5252';
       g.globalAlpha=.3;g.strokeStyle=col;g.lineWidth=9;g.beginPath();g.arc(q[0],q[1],11,0,7);g.stroke();g.globalAlpha=1;g.strokeStyle=col;g.fillStyle=ok?'rgba(118,255,3,.3)':'rgba(255,82,82,.3)';g.lineWidth=3;
       g.beginPath();g.arc(q[0],q[1],11,0,7);g.fill();g.stroke();
       if(ag<.5){g.globalAlpha=1-ag*2;g.lineWidth=2.5;g.beginPath();g.arc(q[0],q[1],11+ag*70,0,7);g.stroke();g.globalAlpha=1}}}
@@ -1297,7 +1298,7 @@ function baseButtons(){
     {k:'sl',l:'슬라이딩',s:'E',x:205,y:652,r:33,c:'#ef6c00'}];
   return[{k:'a',l:'던지기',x:396,y:702,r:50,c:'#ffca28'},
     ...(S.ph==='ready'&&S.used[myTeam].length<5?[{k:'psw',l:'투수교체',s:'P',x:256,y:672,w:74,r:20,c:'#6a1b9a'}]:[]),
-    ...(S.ph==='ready'?[{k:'ibb',l:'고의사구',s:'I',x:140,y:672,w:80,r:20,c:'#bf360c'}]:[]),
+    ...(S.ph==='ready'?[{k:'ibb',l:'고의사구',s:'I',x:321,y:672,w:54,r:20,c:'#bf360c'}]:[]),
     ...[1,2,3].filter(b=>S.bases[b-1]).map((b,i)=>({k:'k'+b,l:'견제'+b,s:'ZXC'[b-1],x:196+i*60,y:716,r:27,c:'#6d4c41'})),
     ...[0,1,2,3].map(i=>({k:'p'+i,l:i===2?'체인지':PITCH[i].n,s:String(i+1),x:213+i*62,y:630,r:25,w:58,on:S.sel===i}))]}
 
@@ -1867,7 +1868,7 @@ function derbyEnd(){
   <button data-a="hrgo">🔄 다시 하기</button><button data-a="share">📤 기록 공유</button><button class="s" data-a="hr">👤 선수 바꾸기</button><button class="s" data-a="back">홈으로</button><p id="shnote"></p>`);
   ov.classList.add('end');if(nb)ov.classList.add('win')}
 
-function start(m,teams,max){mode=m;S=newState();spd=null;if(max)S.max=max;S.team=teams;
+function start(m,teams,max){mode=m;S=newState();spd=null;spdId=-1;if(max)S.max=max;S.team=teams;
   const L0=loadLU(teams[0]),L1=m==='online'&&net&&validLU(net.lu1)?net.lu1:autoLU(teams[1]);   // 내(방장) 타순은 저장된 것, AI·친구는 친구가 정한 타순
   S.lu=[{order:L0.order.slice(),sp:L0.sp},{order:L1.order.slice(),sp:L1.sp}];S.cp=[L0.sp,L1.sp];S.used=[[L0.sp],[L1.sp]];S.stat[0].seq=L0.order.slice();S.stat[1].seq=L1.order.slice();S.pi=[{[L0.sp]:{in:0,out:null}},{[L1.sp]:{in:0,out:null}}];rec.t=null;rec.v='bat';
   overShown=false;toReady();say('플레이 볼!',1.5);setUI('')}
