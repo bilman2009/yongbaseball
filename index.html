@@ -140,7 +140,7 @@ const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 �
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
-const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05,FSPD=46*.88*.96*.93*1.03*1.05,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
+const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
      // ZONE: 스트라이크 존 반폭 · ZH: 존 반높이(칸, 1칸≈6.5cm) · BODYX/BODYR: 타자 몸의 가로 위치와 반폭(몸에 맞는 공)
 const TIMING=.125*1.05;                          // 스윙 타이밍 허용 폭(초)
 // 슬라이딩: 야수는 .3초 몸을 날리고(포구 범위↑) .45초 일어남 / 주자는 베이스 근처에서 빨라지고 태그를 덜 당함
@@ -173,7 +173,7 @@ const PWK=.0032;                                    // 파워 차이가 비거�
 const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
-const throwSpd=i=>THROW;
+const throwSpd=i=>THROW*(i===1?1.03:1);
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
@@ -289,7 +289,15 @@ const KTWIZ={
     ['조대현','C','R',54,50,45],['오윤석','2B','R',66,82,48],['류현인','3B','L',76,58,58],['장준원','SS','L',58,66,50],['장진혁','CF','L',56,56,90],['김민혁','LF','L',70,70,68]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['고영표',66,88,85,'R'],['소형준',72,74,78,'R'],['오원석',70,64,66,'L'],['손동현',74,62,60,'R'],['박영현',80,68,40,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
-const REAL={0:SAMSUNG,1:KTWIZ,2:KIATIGERS,4:DOOSAN,5:SSG,8:HANWHA,9:KIWOOM};                   // 실제 선수 이름을 쓰는 팀
+// 롯데 자이언츠(6번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 4명
+const LOTTE={
+  bat:[['황성빈','CF','L',78,42,90],['고승민','2B','L',76,62,72],['레이예스','LF','S',82,82,58],['한동희','1B','R',74,88,45],['윤동희','RF','R',76,72,70],
+    ['전준우','DH','R',78,78,40],['손호영','3B','R',72,76,76],['전민재','SS','R',66,52,68],['손성빈','C','R',62,58,50],
+    ['유강남','C','R',66,64,35],['나승엽','1B','L',70,78,48],['한태양','2B','R',62,48,68],['박승욱','SS','L',64,52,62],['장두성','CF','L',58,40,86],['조세진','RF','R',60,62,70]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  pit:[['박세웅',76,78,82,'R','R'],['나균안',72,76,78,'R','L'],['김진욱',70,70,72,'L','L'],['정철원',82,68,62,'R','R'],['김원중',84,72,58,'R','R']]
+    .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
+const REAL={0:SAMSUNG,1:KTWIZ,2:KIATIGERS,4:DOOSAN,5:SSG,6:LOTTE,8:HANWHA,9:KIWOOM};                   // 실제 선수 이름을 쓰는 팀
 const HAND={L:'좌',R:'우',S:'양'};
 const ROS={};
 function roster(id){
@@ -362,7 +370,7 @@ function changePitcher(t,i){
   S.cp[t]=i;S.used[t].push(i);say('투수 교체! '+curPit(t).n,1.6);return true}
 function aiRelief(d){                                  // AI 감독: 투수가 지치면 새 타자 때 남은 투수 중 가장 좋은 투수로 교체
   if(S.balls||S.strikes||fat(d)<.7)return;
-  const p=roster(S.team[d]).pit,c=[0,1,2,3,4].filter(i=>!S.used[d].includes(i));if(!c.length)return;
+  const p=roster(S.team[d]).pit,c=p.map((_,i)=>i).filter(i=>!S.used[d].includes(i));if(!c.length)return;
   const sc=i=>p[i].vel+p[i].ctl+p[i].sta;c.sort((a,b)=>sc(b)-sc(a));changePitcher(d,c[0])}
 
 // ================= 기록 (박스스코어) =================
@@ -400,7 +408,7 @@ function hlAdd(tx,tag,kind){S.hl.push({o:offense(),inn:S.inn,half:S.half,tx,tag:
 // ================= 상태 =================
 function newFielders(){return HOME_POS.map(p=>({x:p[0],y:p[1]}))}
 function newState(){return{half:0,inn:1,max:inns,score:[0,0],outs:0,balls:0,strikes:0,bases:[0,0,0],
-  ph:'ready',t:0,msg:'',mt:0,sel:0,mx:0,bx:0,sw:0,pid:0,pitch:null,ball:null,f:newFielders(),r:[],ctl:0,holder:-1,over:false,lefty:[false,false],pickR:[false,false],hold:false,team:[0,2],lu:[null,null],bi:[0,0],cp:[0,0],used:[[0],[0]],gone:[[],[]],pcnt:[[0,0,0,0,0],[0,0,0,0,0]],
+  ph:'ready',t:0,msg:'',mt:0,sel:0,mx:0,bx:0,sw:0,pid:0,pitch:null,ball:null,f:newFielders(),r:[],ctl:0,holder:-1,over:false,lefty:[false,false],pickR:[false,false],hold:false,team:[0,2],lu:[null,null],bi:[0,0],cp:[0,0],used:[[0],[0]],gone:[[],[]],pcnt:[Array(6).fill(0),Array(6).fill(0)],
     line:[[],[0]],hits:[0,0],errs:[0,0],walks:[0,0],
     stat:[{b:{},p:{},seq:[],ph:[]},{b:{},p:{},seq:[],ph:[]}],resp:[{},{}],hl:[],lead:null,pi:[{},{}],ldm:[1,1]}}   // 기록: 타자·투수별 기록, 주자별 책임 투수, 하이라이트   // 점수판: 회별 득점, H, E, B
 // 타자 몸이 홈플레이트의 어느 쪽인지: 우타 = 화면 왼쪽(-1), 좌타 = 오른쪽(+1)
@@ -1334,7 +1342,7 @@ function baseButtons(){
     {k:'sw',l:'교체',s:'Q',x:205,y:724,r:28,c:'#546e7a'},
     {k:'sl',l:'슬라이딩',s:'E',x:205,y:652,r:33,c:'#ef6c00'}];
   return[{k:'a',l:'던지기',x:396,y:702,r:50,c:'#ffca28'},
-    ...(S.ph==='ready'&&S.used[myTeam].length<5?[{k:'psw',l:'투수교체',s:'P',x:256,y:672,w:74,r:20,c:'#6a1b9a'}]:[]),
+    ...(S.ph==='ready'&&S.used[myTeam].length<roster(S.team[myTeam]).pit.length?[{k:'psw',l:'투수교체',s:'P',x:256,y:672,w:74,r:20,c:'#6a1b9a'}]:[]),
     ...(S.ph==='ready'?[{k:'ibb',l:'고의사구',s:'I',x:321,y:672,w:54,r:20,c:'#bf360c'}]:[]),
     ...[1,2,3].filter(b=>S.bases[b-1]).map((b,i)=>({k:'k'+b,l:'견제'+b,s:'ZXC'[b-1],x:196+i*60,y:716,r:27,c:'#6d4c41'})),
     ...[0,1,2,3].map(i=>({k:'p'+i,l:i===2?'체인지':PITCH[i].n,s:String(i+1),x:213+i*62,y:630,r:25,w:58,on:S.sel===i}))]}
@@ -1348,7 +1356,7 @@ function drawPcPanel(){
   const P=PCP(),t=myTeam,r=roster(S.team[t]).pit;
   g.fillStyle='rgba(0,0,0,.88)';g.fillRect(P.x,P.y,P.w,P.h);
   text('투수 교체',P.x+P.w/2,P.y+32,22,'#ffca28');
-  for(let i=0;i<5;i++){const y=P.y+48+i*60,p=r[i],cur=S.cp[t]===i,used=S.used[t].includes(i);
+  for(let i=0;i<r.length;i++){const y=P.y+48+i*60,p=r[i],cur=S.cp[t]===i,used=S.used[t].includes(i);
     g.fillStyle=cur?'#33691e':used?'#37474f':'#1565c0';g.fillRect(P.x+10,y,P.w-20,54);
     text(p.n+(cur?' (등판 중)':used?' (교체됨)':''),P.x+20,y+22,16,'#fff','left');
     text('구속 '+p.vel+'  제구 '+p.ctl+'  체력 '+p.sta+'  투구수 '+S.pcnt[t][i],P.x+20,y+43,13,'#cfd8dc','left')}
@@ -1464,7 +1472,7 @@ cv.addEventListener('pointerdown',e=>{
     else phOpen=false;
     return}
   if(pcOpen){const P=PCP();
-    if(x>=P.x&&x<=P.x+P.w&&y>=P.y&&y<=P.y+P.h){for(let i=0;i<5;i++){const yy=P.y+48+i*60;if(y>=yy&&y<yy+54&&!S.used[myTeam].includes(i)){act('sub',{i});pcOpen=false}}}
+    if(x>=P.x&&x<=P.x+P.w&&y>=P.y&&y<=P.y+P.h){for(let i=0;i<roster(S.team[myTeam]).pit.length;i++){const yy=P.y+48+i*60;if(y>=yy&&y<yy+54&&!S.used[myTeam].includes(i)){act('sub',{i});pcOpen=false}}}
     else pcOpen=false;
     return}
   for(const b of buttons())if(b.w?Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<24:dist(x,y,b.x,b.y)<b.r+4)return b.k==='psw'?void(pcOpen=!pcOpen):b.k==='hsw'?void(phOpen=!phOpen):act(b.k);
@@ -1485,7 +1493,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyQ')act('sw');
   if(e.code==='KeyB'&&S&&S.ph==='ready'&&offense()===myTeam&&benchOf(myTeam).length)phOpen=!phOpen;
   if(e.code==='KeyI'&&S&&S.ph==='ready'&&defense()===myTeam)act('ibb');
-  if(e.code==='KeyP'&&S&&S.ph==='ready'&&defense()===myTeam&&S.used[myTeam].length<5)pcOpen=!pcOpen;
+  if(e.code==='KeyP'&&S&&S.ph==='ready'&&defense()===myTeam&&S.used[myTeam].length<roster(S.team[myTeam]).pit.length)pcOpen=!pcOpen;
   {const kk={KeyZ:1,KeyX:2,KeyC:3}[e.code];if(kk&&S&&S.ph==='ready'&&defense()===myTeam)act('k'+kk)}
   if(e.code==='KeyR'&&S&&offense()===myTeam&&S.ph==='ready')act('st');
   if((e.code==='KeyE'||e.code==='ShiftLeft'||e.code==='ShiftRight')&&S&&S.ph==='play')act('sl');
@@ -2064,7 +2072,7 @@ function pitTable(t){
 const HLICON={hr:'💥',run:'⚾',hit:'🔥',sb:'💨',out:'🧤'};
 function hlList(){
   if(!S.hl.length)return'<p class="dim">기록된 하이라이트가 없어요</p>';
-  return`<ul class="hl">${S.hl.map(h=>`<li style="--c:${kit(h.o).fill}"><i>${HLICON[h.k]||'⚾'}</i><div><b>${h.inn}회 ${h.half?'말':'초'} · ${tnm(h.o)}</b>${h.tx}${h.tag?`<em>${h.tag}</em>`:''}</div><span>${h.s[myTeam]}:${h.s[1-myTeam]}</span></li>`).join('')}</ul>`}
+  return`<ul class="hl">${S.hl.map(h=>`<li style="--c:${kit(h.o).fill}"><i>${HLICON[h.k]||'⚾'}</i><div><b>${h.inn}회 ${h.half?'말':'초'} · ${tnm(h.o)} · ${h.o===myTeam?(DB.profile?.nickname||'나'):'상대'}</b>${h.tx}${h.tag?`<em>${h.tag}</em>`:''}</div><span>${h.s[myTeam]}:${h.s[1-myTeam]}</span></li>`).join('')}</ul>`}
 function recHTML(){
   if(!S||!S.stat)return'';
   const t=rec.t==null?myTeam:rec.t,v=rec.v,tab=(k,l)=>`<button data-a="etab" data-v="${k}"${v===k?'':' class="s"'}>${l}</button>`,tm=x=>`<button data-a="etab" data-t="${x}"${t===x?'':' class="s"'}>${tnm(x)}${x===myTeam?'(나)':''}</button>`;
@@ -2084,7 +2092,7 @@ function shareText(){
     S.used[t].forEach(i=>{const s=sd.p[i]||{out:0,h:0,r:0,er:0,bb:0,k:0,hr:0};
       L.push(`${P[i].n}${decOf(t,i).map(x=>' '+x[1]).join('')} ${ipStr(s.out)}이닝 ${s.h}피안타 ${s.r}실점(${s.er}자책) ${s.bb}사사구 ${s.k}삼진 ${s.hr}피홈런 ${S.pcnt[t][i]||0}구 평균자책점 ${eraStr(s.er,s.out)}`)})}
   if(S.hl.length){L.push('','🔥 하이라이트');
-    S.hl.forEach(h=>L.push(`${h.inn}회${h.half?'말':'초'} ${h.tx}${h.tag?' ['+h.tag+']':''} (${h.s[mt]}:${h.s[ot]})`))}
+    S.hl.forEach(h=>L.push(`${h.inn}회${h.half?'말':'초'} ${h.o===mt?(DB.profile?.nickname||'나'):'상대'} · ${h.tx}${h.tag?' ['+h.tag+']':''} (${h.s[mt]}:${h.s[ot]})`))}
   return L.join('\n')}
 function shNote(m){const e=document.getElementById('shnote');if(e)e.textContent=m}
 async function shareResult(){
