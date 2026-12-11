@@ -1695,7 +1695,7 @@ $('chatQuick').addEventListener('click',e=>{const b=e.target.closest('button');i
 const DB_URL='https://izhhshvfdehjbvdhvrps.supabase.co';
 const DB_KEY='sb_publishable_UrZI6xEwsgzL0jOAaplkaQ_YKnT795p';
 let dbClient=window.supabase?.createClient?window.supabase.createClient(DB_URL,DB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
-let DB={user:null,profile:null,ready:false,booting:false,bootPromise:null,rankTab:'all',lastMatch:null};
+let DB={user:null,profile:null,ready:false,booting:false,bootPromise:null,rankTab:'all',lastMatch:null,weeklyWelcomeShown:false};
 function dbMsg(t){const e=document.getElementById('dbmsg');if(e)e.textContent=t}
 function dbNickValid(v){return /^[가-힣a-zA-Z0-9_]{2,12}$/.test(v)}
 async function dbLoadLibrary(){
@@ -1719,6 +1719,7 @@ async function dbBoot(){
       const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).maybeSingle();if(q.error)throw q.error;
       DB.profile=q.data;DB.ready=true;
       if(!DB.profile)nicknameScreen();
+      else dbWeeklyWelcome();
       return true;
     }catch(e){console.error('Supabase:',e);DB.ready=false;dbConnectionError(e?.message||String(e));return false}
     finally{DB.booting=false}
@@ -1743,19 +1744,52 @@ async function dbSaveNick(){
     if(r.error){dbMsg(r.error.code==='23505'?'이미 사용 중인 닉네임이야. 다른 닉네임을 골라 줘.':'저장 실패: '+r.error.message);return}
     const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).single();
     if(q.error)throw q.error;
-    DB.profile=q.data;menu('⚾ '+nick+'로 시작해 보자!');
+    DB.profile=q.data;menu('⚾ '+nick+'로 시작해 보자!');dbWeeklyWelcome();
   }catch(e){console.error('닉네임 저장:',e);dbMsg('저장 실패: '+(e?.message||String(e)))}
 }
 function dbProfileLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.rating}점</b></div>`}
 function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function dbLeaderboard(tab='all'){
+function dbWeekStart(offset=0){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const get=t=>parts.find(x=>x.type===t)?.value;
+  const d=new Date(Date.UTC(+get('year'),+get('month')-1,+get('day')));
+  const day=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()-day+1+offset*7);
+  return d.toISOString().slice(0,10);
+}
+function dbWeekLabel(v){const [y,m,d]=v.split('-').map(Number);return `${m}월 ${d}일 시작`}
+async function dbGetWeeklyRows(week,ids=null){
+  let q=dbClient.from('weekly_player_stats').select('user_id,nickname,points,wins,losses,draws,games,rating').eq('week_start',week).order('points',{ascending:false}).order('wins',{ascending:false}).order('rating',{ascending:false}).order('games',{ascending:true}).limit(500);
+  if(ids)q=q.in('user_id',ids);
+  return await q;
+}
+function dbWeeklyLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.points}점</b></div>`}
+async function dbWeeklyWelcome(){
+  if(DB.weeklyWelcomeShown||!DB.ready||!DB.profile)return;
+  DB.weeklyWelcomeShown=true;
+  try{
+    const now=dbWeekStart(0),prev=dbWeekStart(-1);
+    const [a,b]=await Promise.all([dbGetWeeklyRows(now),dbGetWeeklyRows(prev)]);
+    if(a.error||b.error)throw (a.error||b.error);
+    const cur=a.data||[],old=b.data||[];
+    const cr=cur.findIndex(x=>x.user_id===DB.user.id),pr=old.findIndex(x=>x.user_id===DB.user.id);
+    const current=cr<0?'아직 순위 없음':`${cr+1}위 · ${cur[cr].points}점`;
+    const previous=pr<0?'지난주 기록 없음':`${pr+1}위 · ${old[pr].points}점`;
+    setUI(`<h1>🏆 주간 랭킹</h1><p>${escHtml(DB.profile.nickname)} 선수, 이번 주도 파이팅!</p><div style="width:min(340px,92%);display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px auto"><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>지난주 순위</small><h2 style="color:#ffca28;margin:8px 0">${previous}</h2><small>${dbWeekLabel(prev)}</small></div><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>이번 주 순위</small><h2 style="color:#ffca28;margin:8px 0">${current}</h2><small>${dbWeekLabel(now)}</small></div></div><p class="dim">승리 3점 · 무승부 1점 · 패배 0점</p><button data-a="dbrank" data-id="weekly">주간 랭킹 보기</button><button class="s" data-a="back">게임 시작</button>`);
+  }catch(e){console.warn('주간 랭킹 조회:',e);DB.weeklySetupError=e?.message||String(e)}
+}
+async function dbLeaderboard(tab='weekly'){
   if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}DB.rankTab=tab;
-  setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:8px;width:min(360px,95%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%">전체 랭킹</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%">친구 랭킹</button></div><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button><button class="s" data-a="back">홈으로</button>`);
+  setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:6px;width:min(380px,96%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%;font-size:13px">전체</button><button data-a="dbrank" data-id="weekly" class="${tab==='weekly'?'':'s'}" style="width:100%;font-size:13px">주간</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%;font-size:13px">친구</button></div><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button><button class="s" data-a="back">홈으로</button>`);
   let ids=null;
   if(tab==='friends'){
     const f=await dbClient.from('friend_requests').select('sender_id,receiver_id').eq('status','accepted').or(`sender_id.eq.${DB.user.id},receiver_id.eq.${DB.user.id}`);
     if(f.error){const el=document.getElementById('dbranklist');if(el)el.innerHTML='<p class="dim">친구 목록을 불러오지 못했어.</p>';return}
     ids=[DB.user.id,...f.data.map(x=>x.sender_id===DB.user.id?x.receiver_id:x.sender_id)];
+  }
+  if(tab==='weekly'){
+    const week=dbWeekStart(0),r=await dbGetWeeklyRows(week,ids),el=document.getElementById('dbranklist');if(!el)return;
+    if(r.error){el.innerHTML=`<p class="dim">주간 랭킹을 불러오지 못했어. Supabase 주간 랭킹 설정 SQL을 먼저 실행해 줘.<br>${escHtml(r.error.message)}</p>`;return}
+    el.innerHTML=`<p class="dim">${dbWeekLabel(week)} · 승리 3점 / 무승부 1점</p>`+(r.data.length?r.data.map((p,i)=>dbWeeklyLine(p,i+1)).join(''):'<p class="dim">이번 주 기록이 아직 없어. 온라인 대전을 해보자!</p>');return;
   }
   let q=dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').order('rating',{ascending:false}).order('wins',{ascending:false}).limit(100);
   if(ids)q=q.in('id',ids);
@@ -1763,6 +1797,11 @@ async function dbLeaderboard(tab='all'){
   if(r.error){el.innerHTML=`<p class="dim">랭킹 조회 실패: ${escHtml(r.error.message)}</p>`;return}
   if(!r.data.length){el.innerHTML='<p class="dim">아직 랭킹 데이터가 없어.</p>';return}
   el.innerHTML=r.data.map((p,i)=>dbProfileLine(p,i+1)).join('');
+}
+async function dbRefreshProfile(){
+  if(!DB.user)return;
+  const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).maybeSingle();
+  if(!q.error&&q.data)DB.profile=q.data;
 }
 async function dbFriends(){
   if(!DB.ready||!DB.profile){nicknameScreen();return}
@@ -1791,7 +1830,12 @@ async function dbRecordOnlineMatch(){
   const matchId=dbUuid(),winner=S.score[0]===S.score[1]?null:(S.score[0]>S.score[1]?DB.user.id:net.opponentId);
   const r=await dbClient.rpc('record_online_match',{p_match_id:matchId,p_opponent_id:net.opponentId,p_winner_id:winner,p_my_score:S.score[0],p_opponent_score:S.score[1]});
   if(r.error){console.error('랭킹 기록 실패:',r.error);DB.lastMatch='랭킹 반영 실패';}
-  else{DB.lastMatch='랭킹 반영 완료';await dbRefreshProfile();}
+  else{
+    await dbRefreshProfile();
+    const wr=await dbClient.rpc('record_weekly_match',{p_match_id:matchId,p_opponent_id:net.opponentId,p_winner_id:winner});
+    if(wr.error){console.error('주간 랭킹 기록 실패:',wr.error);DB.lastMatch='전체 랭킹 반영 완료 · 주간 랭킹 설정 확인 필요';}
+    else DB.lastMatch='전체·주간 랭킹 반영 완료';
+  }
   if(S&&S.ph==='over'&&overShown){const el=document.getElementById('rankresult');if(el)el.textContent=DB.lastMatch+(DB.profile?` · 현재 ${DB.profile.rating}점`:'')}
 }
 
@@ -1812,7 +1856,7 @@ function menu(msg){
   <div class="menu">${tutDone()?'':'<button class="big" data-a="tut" style="background:linear-gradient(#81c784,#388e3c);color:#fff;box-shadow:0 4px 0 #1b5e20,0 8px 14px rgba(0,0,0,.35)">🎓 튜토리얼 (처음이라면!)</button>'}<button class="big" data-a="ai">🤖 vs AI 대전</button>
   <button class="big" data-a="hr" style="background:linear-gradient(#ffb74d,#f57c00);color:#fff;box-shadow:0 4px 0 #b25e00,0 8px 14px rgba(0,0,0,.35)">🏆 홈런레이스</button>
   <button class="big" data-a="online" style="background:linear-gradient(#64b5f6,#1e88e5);color:#fff;box-shadow:0 4px 0 #0d47a1,0 8px 14px rgba(0,0,0,.35)">🌐 온라인 대전</button>
-  <div class="three"><button class="s" data-a="dbrank" data-id="all">🏆 랭킹</button><button class="s" data-a="dbfriends">👥 친구</button></div>
+  <div class="three"><button class="s" data-a="dbrank" data-id="weekly">🏆 주간 랭킹</button><button class="s" data-a="dbfriends">👥 친구</button></div>
   <div class="three"><button class="s" data-a="roster">📋 선수단</button><button class="s" data-a="rules">📖 규칙</button><button class="s" data-a="sound">🔊 소리</button></div>${tutDone()?'<div class="three"><button class="s" data-a="tut">🎓 튜토리얼 다시 보기</button></div>':''}</div>
   <p class="tag">방 목록에서 골라 바로 대전! 10개 구단 선택</p>
   <p id="note" class="best">${msg||'🏆 한 경기 최다 득점 '+best+'점'}</p><p style="font-size:12px;opacity:.5">v${VERSION}</p>`);
