@@ -129,6 +129,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 <div class="row" id="chatQuick"><button class="s">ㅋㅋㅋ</button><button class="s">나이스!</button><button class="s">잠깐만</button><button class="s">준비됐어</button><button class="s">한 판 더!</button><button class="s">아니</button><button class="s">렉 걸렸어</button><button class="s">아깝다</button><button class="s">미안해</button><button class="s">수고했어</button></div>
 <div class="row" style="flex-wrap:nowrap"><input id="chatInput" maxlength="60" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send"><button id="chatSend">보내기</button><button id="chatClose" class="s">닫기</button></div></div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // 구형 iPad Safari(16 미만)에는 둥근 사각형 그리기(roundRect)가 없어서 대신 구현
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
@@ -563,8 +564,15 @@ function stepPitch(dt){
   const vy=MOUND/PITCH[p.k].T*PSPD*vm+(p.k===2?8/2.4:0); // 체인지업 평균 구속 +8km/h 보정
   const py=p.y;p.y-=vy*dt;p.vy=vy;
   const T=PITCH[p.k],u=clamp(1-p.y/MOUND,0,1);
-  p.x=p.fx+(p.x0-p.fx)*(1-u)+p.sg*T.bx*(T.sh===1?4*u*(1-u):6.75*u*u*(1-u));          // 옆으로 휘는 변화구
-  p.z=p.fz+(p.z0-p.fz)*(1-Math.pow(u,T.zp))+T.bz*4*u*(1-u)-(p.k===2?5.5*u*u*u*(1-u):0); // 체인지업은 느린 구속·팔 쪽 페이드와 늦은 낙폭을 추가
+  if(p.k===1){
+    // 커브: 초반에는 완만하게 진행하고 홈플레이트 근처에서 아래로 떨어지는 큰 종형 궤적.
+    // 좌우 변화는 작게 제한해 대각선으로 과하게 꺾여 보이지 않게 함.
+    p.x=p.fx+(p.x0-p.fx)*(1-u)+p.sg*0.85*u*u;
+    p.z=p.fz+(p.z0-p.fz)*(1-Math.pow(u,T.zp))-2.1*u*u*u;
+  }else{
+    p.x=p.fx+(p.x0-p.fx)*(1-u)+p.sg*T.bx*(T.sh===1?4*u*(1-u):6.75*u*u*(1-u));
+    p.z=p.fz+(p.z0-p.fz)*(1-Math.pow(u,T.zp))+T.bz*4*u*(1-u)-(p.k===2?5.5*u*u*u*(1-u):0);
+  } // 체인지업은 팔 쪽 페이드와 늦은 낙폭을 유지
   if(py>0&&p.y<=0){p.px=p.x;p.pz=p.z;revealSpd(p);(S.plog||(S.plog=[])).push([p.x,p.z,p.k])}
   p.hist.push([p.t,p.x,p.y,vy,p.z]);
   // 타자
@@ -1654,6 +1662,110 @@ chatInput.addEventListener('keydown',e=>{
   else if(e.key==='Escape')chatShow(false)});
 $('chatQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(b){b.blur();chatSend(b.textContent)}});
 
+// ================= Supabase 랭킹 시스템 =================
+const DB_URL='https://izhhshvfdehjbvdhvrps.supabase.co';
+const DB_KEY='sb_publishable_UrZI6xEwsgzL0jOAaplkaQ_YKnT795p';
+let dbClient=window.supabase?.createClient?window.supabase.createClient(DB_URL,DB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+let DB={user:null,profile:null,ready:false,booting:false,bootPromise:null,rankTab:'all',lastMatch:null};
+function dbMsg(t){const e=document.getElementById('dbmsg');if(e)e.textContent=t}
+function dbNickValid(v){return /^[가-힣a-zA-Z0-9_]{2,12}$/.test(v)}
+async function dbLoadLibrary(){
+  if(window.supabase?.createClient)return true;
+  for(const src of ['https://unpkg.com/@supabase/supabase-js@2','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2']){
+    try{await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src=src;sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc)});if(window.supabase?.createClient)return true}catch(e){}
+  }
+  return false;
+}
+async function dbBoot(){
+  if(DB.ready)return true;
+  if(DB.booting)return DB.bootPromise;
+  DB.booting=true;
+  DB.bootPromise=(async()=>{
+    try{
+      if(!dbClient){if(!await dbLoadLibrary())throw new Error('Supabase 연결 라이브러리를 불러오지 못했어. 인터넷 연결을 확인해 줘.');dbClient=window.supabase.createClient(DB_URL,DB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}
+      let {data:{session},error}=await dbClient.auth.getSession();if(error)throw error;
+      if(!session){const r=await dbClient.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
+      if(!session?.user)throw new Error('익명 계정을 만들지 못했어. Supabase의 Anonymous Sign-ins 설정을 확인해 줘.');
+      DB.user=session.user;
+      const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).maybeSingle();if(q.error)throw q.error;
+      DB.profile=q.data;DB.ready=true;
+      if(!DB.profile)nicknameScreen();
+      return true;
+    }catch(e){console.error('Supabase:',e);DB.ready=false;dbConnectionError(e?.message||String(e));return false}
+    finally{DB.booting=false}
+  })();
+  return DB.bootPromise;
+}
+function dbConnectionError(message){
+  setUI(`<h1>⚾ 랭킹 연결 확인</h1><p>Supabase에 연결하지 못했어.</p><p id="dbmsg" class="dim" style="max-width:340px;overflow-wrap:anywhere">${escHtml(message)}</p><button data-a="dbretry">다시 연결</button><button class="s" data-a="back">게임으로 돌아가기</button>`);
+}
+function nicknameScreen(){
+  setUI(`<h1>⚾ DRAGON BASEBALL</h1><p>랭킹에 사용할 닉네임을 정해 줘!</p><input id="dbnick" maxlength="12" placeholder="닉네임 (2~12자)" autocomplete="nickname" style="width:min(280px,85%);box-sizing:border-box;padding:13px;border-radius:10px;border:1px solid #aaa;font-size:18px;text-align:center"><button data-a="dbsave">닉네임 저장하고 시작</button><p id="dbmsg" class="dim">한글, 영문, 숫자, 밑줄 사용 가능</p><p class="dim" style="max-width:320px">이 계정은 현재 브라우저에 저장돼. 브라우저 데이터 삭제나 기기 변경 시 계정을 잃을 수 있어.</p>`);
+}
+async function dbSaveNick(){
+  const el=document.getElementById('dbnick'),nick=(el?.value||'').trim();
+  if(!dbNickValid(nick)){dbMsg('닉네임은 2~12자, 한글·영문·숫자·밑줄만 가능해.');return}
+  dbMsg('Supabase 연결 확인 중…');
+  try{
+    if(!DB.user||!DB.ready){const ok=await dbBoot();if(!ok)return}
+    if(DB.profile){menu('이미 등록된 닉네임이 있어.');return}
+    dbMsg('저장 중…');
+    const r=await dbClient.from('profiles').insert({id:DB.user.id,nickname:nick});
+    if(r.error){dbMsg(r.error.code==='23505'?'이미 사용 중인 닉네임이야. 다른 닉네임을 골라 줘.':'저장 실패: '+r.error.message);return}
+    const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).single();
+    if(q.error)throw q.error;
+    DB.profile=q.data;menu('⚾ '+nick+'로 시작해 보자!');
+  }catch(e){console.error('닉네임 저장:',e);dbMsg('저장 실패: '+(e?.message||String(e)))}
+}
+function dbProfileLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.rating}점</b></div>`}
+function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function dbLeaderboard(tab='all'){
+  if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}DB.rankTab=tab;
+  setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:8px;width:min(360px,95%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%">전체 랭킹</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%">친구 랭킹</button></div><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button><button class="s" data-a="back">홈으로</button>`);
+  let ids=null;
+  if(tab==='friends'){
+    const f=await dbClient.from('friend_requests').select('sender_id,receiver_id').eq('status','accepted').or(`sender_id.eq.${DB.user.id},receiver_id.eq.${DB.user.id}`);
+    if(f.error){const el=document.getElementById('dbranklist');if(el)el.innerHTML='<p class="dim">친구 목록을 불러오지 못했어.</p>';return}
+    ids=[DB.user.id,...f.data.map(x=>x.sender_id===DB.user.id?x.receiver_id:x.sender_id)];
+  }
+  let q=dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').order('rating',{ascending:false}).order('wins',{ascending:false}).limit(100);
+  if(ids)q=q.in('id',ids);
+  const r=await q;const el=document.getElementById('dbranklist');if(!el)return;
+  if(r.error){el.innerHTML=`<p class="dim">랭킹 조회 실패: ${escHtml(r.error.message)}</p>`;return}
+  if(!r.data.length){el.innerHTML='<p class="dim">아직 랭킹 데이터가 없어.</p>';return}
+  el.innerHTML=r.data.map((p,i)=>dbProfileLine(p,i+1)).join('');
+}
+async function dbFriends(){
+  if(!DB.ready||!DB.profile){nicknameScreen();return}
+  setUI(`<h1>👥 친구 관리</h1><p>친구의 정확한 닉네임으로 검색해서 신청해.</p><input id="dbfriendnick" maxlength="12" placeholder="친구 닉네임" style="width:min(280px,85%);box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #aaa;font-size:17px;text-align:center"><button data-a="dbfriendadd">친구 신청</button><p id="dbmsg" class="dim"></p><div id="dbfriendlist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">친구 목록 불러오는 중…</p></div><button class="s" data-a="dbrank" data-id="friends">친구 랭킹 보기</button><button class="s" data-a="back">홈으로</button>`);
+  const r=await dbClient.from('friend_requests').select('id,sender_id,receiver_id,status').or(`sender_id.eq.${DB.user.id},receiver_id.eq.${DB.user.id}`).order('created_at',{ascending:false}).limit(100);
+  const el=document.getElementById('dbfriendlist');if(!el)return;
+  if(r.error){el.innerHTML='<p class="dim">친구 목록을 불러오지 못했어.</p>';return}
+  const other=[...new Set(r.data.map(x=>x.sender_id===DB.user.id?x.receiver_id:x.sender_id))];
+  let prof={};if(other.length){const pr=await dbClient.from('profiles').select('id,nickname,rating').in('id',other);if(!pr.error)for(const x of pr.data)prof[x.id]=x}
+  el.innerHTML=r.data.length?r.data.map(x=>{const incoming=x.receiver_id===DB.user.id&&x.status==='pending';return `<div style="display:flex;align-items:center;gap:8px;padding:9px;background:rgba(255,255,255,.09);border-radius:10px"><span style="flex:1;text-align:left">${escHtml(prof[x.sender_id===DB.user.id?x.receiver_id:x.sender_id]?.nickname||'알 수 없음')}<small style="display:block;opacity:.7">${x.status==='accepted'?'친구':incoming?'친구 신청 도착':'신청 보냄'}</small></span>${incoming?`<button data-a="dbaccept" data-id="${x.id}" style="width:auto;font-size:13px;padding:8px">수락</button>`:''}</div>`}).join(''):'<p class="dim">아직 친구가 없어. 닉네임으로 신청해 봐!</p>';
+}
+async function dbFriendAdd(){
+  const nick=(document.getElementById('dbfriendnick')?.value||'').trim();if(!nick){dbMsg('닉네임을 입력해 줘.');return}
+  const f=await dbClient.from('profiles').select('id,nickname').ilike('nickname',nick).maybeSingle();
+  if(f.error||!f.data){dbMsg('해당 닉네임을 찾지 못했어. 철자를 확인해 줘.');return}
+  if(f.data.id===DB.user.id){dbMsg('자기 자신에게는 신청할 수 없어.');return}
+  const existing=await dbClient.from('friend_requests').select('id,status').or(`and(sender_id.eq.${DB.user.id},receiver_id.eq.${f.data.id}),and(sender_id.eq.${f.data.id},receiver_id.eq.${DB.user.id})`).limit(1);
+  if(existing.data?.length){dbMsg('이미 신청했거나 친구로 등록된 사용자야.');return}
+  const r=await dbClient.from('friend_requests').insert({sender_id:DB.user.id,receiver_id:f.data.id,status:'pending'});
+  dbMsg(r.error?'신청 실패: '+r.error.message:'친구 신청을 보냈어!');
+}
+async function dbAcceptFriend(id){const r=await dbClient.from('friend_requests').update({status:'accepted'}).eq('id',id).eq('receiver_id',DB.user.id);if(r.error)dbMsg('수락 실패: '+r.error.message);else dbFriends()}
+function dbUuid(){if(crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
+async function dbRecordOnlineMatch(){
+  if(!dbClient||!DB.ready||!DB.profile||!net||!net.host||!net.opponentId||!S||S.hr)return;
+  const matchId=dbUuid(),winner=S.score[0]===S.score[1]?null:(S.score[0]>S.score[1]?DB.user.id:net.opponentId);
+  const r=await dbClient.rpc('record_online_match',{p_match_id:matchId,p_opponent_id:net.opponentId,p_winner_id:winner,p_my_score:S.score[0],p_opponent_score:S.score[1]});
+  if(r.error){console.error('랭킹 기록 실패:',r.error);DB.lastMatch='랭킹 반영 실패';}
+  else{DB.lastMatch='랭킹 반영 완료';await dbRefreshProfile();}
+  if(S&&S.ph==='over'&&overShown){const el=document.getElementById('rankresult');if(el)el.textContent=DB.lastMatch+(DB.profile?` · 현재 ${DB.profile.rating}점`:'')}
+}
+
 // ================= 메뉴 · 온라인 (P2P: 방장이 게임을 계산) =================
 // 게임 중 설정 창 (vs AI 는 열려 있는 동안 일시정지)
 let settingsOpen=false;
@@ -1671,6 +1783,7 @@ function menu(msg){
   <div class="menu">${tutDone()?'':'<button class="big" data-a="tut" style="background:linear-gradient(#81c784,#388e3c);color:#fff;box-shadow:0 4px 0 #1b5e20,0 8px 14px rgba(0,0,0,.35)">🎓 튜토리얼 (처음이라면!)</button>'}<button class="big" data-a="ai">🤖 vs AI 대전</button>
   <button class="big" data-a="hr" style="background:linear-gradient(#ffb74d,#f57c00);color:#fff;box-shadow:0 4px 0 #b25e00,0 8px 14px rgba(0,0,0,.35)">🏆 홈런레이스</button>
   <button class="big" data-a="online" style="background:linear-gradient(#64b5f6,#1e88e5);color:#fff;box-shadow:0 4px 0 #0d47a1,0 8px 14px rgba(0,0,0,.35)">🌐 온라인 대전</button>
+  <div class="three"><button class="s" data-a="dbrank" data-id="all">🏆 랭킹</button><button class="s" data-a="dbfriends">👥 친구</button></div>
   <div class="three"><button class="s" data-a="roster">📋 선수단</button><button class="s" data-a="rules">📖 규칙</button><button class="s" data-a="sound">🔊 소리</button></div>${tutDone()?'<div class="three"><button class="s" data-a="tut">🎓 튜토리얼 다시 보기</button></div>':''}</div>
   <p class="tag">방 목록에서 골라 바로 대전! 10개 구단 선택</p>
   <p id="note" class="best">${msg||'🏆 한 경기 최다 득점 '+best+'점'}</p><p style="font-size:12px;opacity:.5">v${VERSION}</p>`);
@@ -1876,7 +1989,7 @@ function derbyEnd(){
   <button data-a="hrgo">🔄 다시 하기</button><button data-a="share">📤 기록 공유</button><button class="s" data-a="hr">👤 선수 바꾸기</button><button class="s" data-a="back">홈으로</button><p id="shnote"></p>`);
   ov.classList.add('end');if(nb)ov.classList.add('win')}
 
-function start(m,teams,max){mode=m;S=newState();spd=null;spdId=-1;if(max)S.max=max;S.team=teams;
+function start(m,teams,max){if(net)net.rankSubmitted=false;mode=m;S=newState();spd=null;spdId=-1;if(max)S.max=max;S.team=teams;
   const L0=loadLU(teams[0]),L1=m==='online'&&net&&validLU(net.lu1)?net.lu1:autoLU(teams[1]);   // 내(방장) 타순은 저장된 것, AI·친구는 친구가 정한 타순
   S.lu=[{order:L0.order.slice(),sp:L0.sp},{order:L1.order.slice(),sp:L1.sp}];S.cp=[L0.sp,L1.sp];S.used=[[L0.sp],[L1.sp]];S.stat[0].seq=L0.order.slice();S.stat[1].seq=L1.order.slice();S.pi=[{[L0.sp]:{in:0,out:null}},{[L1.sp]:{in:0,out:null}}];rec.t=null;rec.v='bat';
   overShown=false;toReady();say('플레이 볼!',1.5);setUI('')}
@@ -1966,8 +2079,8 @@ function showEnd(){
   overShown=true;
   const m=S.score[myTeam],o=S.score[1-myTeam];
   if(m>best){best=m;try{localStorage.setItem('bb_best',best)}catch(e){}}
-  setUI(`${m>o?'<div class="confetti">'+Array.from({length:40},(_,i)=>`<i style="left:${(i*2.5+Math.random()*2).toFixed(1)}%;background:hsl(${i*47%360},90%,60%);animation-duration:${(2.5+Math.random()*2.5).toFixed(1)}s;animation-delay:-${(Math.random()*4).toFixed(1)}s"></i>`).join('')+'</div>':''}<h1>${m>o?'🏆 승리!':m<o?'😢 패배':'🤝 무승부'}</h1><p style="font-size:22px">${TEAMS[S.team[myTeam]][1]}(나) ${m} : ${o} ${TEAMS[S.team[1-myTeam]][1]}</p>${mode==='ai'?`<p>AI 난이도: ${LEVELS[level].n}</p>`:''}<div class="rec" id="rec">${recHTML()}</div><button data-a="share">📤 기록·하이라이트 공유</button><p id="shnote"></p>${endButtons()}`);
-  ov.classList.add('end');if(m>o)ov.classList.add('win')}
+  setUI(`${m>o?'<div class="confetti">'+Array.from({length:40},(_,i)=>`<i style="left:${(i*2.5+Math.random()*2).toFixed(1)}%;background:hsl(${i*47%360},90%,60%);animation-duration:${(2.5+Math.random()*2.5).toFixed(1)}s;animation-delay:-${(Math.random()*4).toFixed(1)}s"></i>`).join('')+'</div>':''}<h1>${m>o?'🏆 승리!':m<o?'😢 패배':'🤝 무승부'}</h1><p style="font-size:22px">${TEAMS[S.team[myTeam]][1]}(나) ${m} : ${o} ${TEAMS[S.team[1-myTeam]][1]}</p>${mode==='ai'?`<p>AI 난이도: ${LEVELS[level].n}</p>`:''}<div class="rec" id="rec">${recHTML()}</div><button data-a="share">📤 기록·하이라이트 공유</button><p id="shnote"></p>${mode==='online'&&net&&net.host?'<p id="rankresult" class="dim">랭킹 결과 저장 중…</p>':''}${endButtons()}`);
+  ov.classList.add('end');if(m>o)ov.classList.add('win');if(mode==='online'&&net&&net.host&&!net.rankSubmitted){net.rankSubmitted=true;dbRecordOnlineMatch()}}
 // 경기 종료 버튼: 같은 팀으로 바로 다시 하기 (친구 대전은 둘 다 눌러야 시작)
 function endButtons(){
   if(mode==='ai')return'<button data-a="again">🔄 다시 하기</button><button class="s" data-a="ai">난이도·팀 바꾸기</button><button class="s" data-a="back">홈으로</button>';
@@ -2058,7 +2171,7 @@ function lobbySync(){if(net&&net.host)net.send({t:'lobby',picks:net.picks,inn:in
 function lobbyPick(id){
   if(!net||!TEAMS[id])return;
   if(net.host){if(net.picks[1]===id)return;net.picks[0]=id}
-  else{if(net.picks[0]===id)return;net.myPick=id;net.picks[1]=id;net.send({t:'team',id,lu:loadLU(id)})}
+  else{if(net.picks[0]===id)return;net.myPick=id;net.picks[1]=id;net.send({t:'team',id,lu:loadLU(id),uid:DB.user?.id||null})}
   lobbySync()}
 // 다른 앱에 다녀와도 이어지도록: 자리를 비우면 일시정지, 연결이 끊기면 자동 재연결
 const SILENT=3000,GIVEUP=180000;                  // 무응답 판정 / 재연결 포기 시간(ms)
@@ -2078,7 +2191,7 @@ function attach(n,conn){
     if(n.host&&conn.metadata)n.key=conn.metadata.key;
     clearInterval(n.timer);n.joined=true;n.down=false;n.peerAway=false;n.last=Date.now();
     n.send({t:'hb',away:document.hidden});
-    if(!n.host&&n.myPick!=null)n.send({t:'team',id:n.myPick,lu:loadLU(n.myPick)});   // 대기실: 선택한 팀을 다시 알림
+    if(!n.host&&n.myPick!=null)n.send({t:'team',id:n.myPick,lu:loadLU(n.myPick),uid:DB.user?.id||null});   // 대기실: 선택한 팀을 다시 알림
     if(!again){mode='lobby';if(n.host)n.picks[1]=null;lobbySync();ldAnnounce()}
     else if(mode==='lobby')lobbySync()});
   conn.on('data',d=>{if(net!==n)return;n.last=Date.now();n.down=false;onData(d)});
@@ -2132,7 +2245,7 @@ function onData(d){
   if(d.t==='hb'){net.peerAway=!!d.away;return}
   if(d.t==='chat'){const m=String(d.m||'').slice(0,60);if(m)chatAdd(false,m);return}
   if(net.host){
-    if(d.t==='team'){if(mode==='lobby'&&Number.isInteger(d.id)&&TEAMS[d.id]){net.lu1=validLU(d.lu)?d.lu:null;if(d.id!==net.picks[0])net.picks[1]=d.id;lobbySync()}}
+    if(d.t==='team'){if(mode==='lobby'&&Number.isInteger(d.id)&&TEAMS[d.id]){net.opponentId=typeof d.uid==='string'&&/^[0-9a-f-]{36}$/i.test(d.uid)?d.uid:null;net.lu1=validLU(d.lu)?d.lu:null;if(d.id!==net.picks[0])net.picks[1]=d.id;lobbySync()}}
     else if(d.t==='i'){IN[1].x=clamp(+d.x||0,-1,1);IN[1].y=clamp(+d.y||0,-1,1)}
     else if(d.t==='a'&&d.a){IN[1].acts.push(d.a);if(IN[1].acts.length>8)IN[1].acts.shift()}
   }else if(d.t==='lobby'){
@@ -2149,7 +2262,13 @@ ov.addEventListener('click',e=>{
   const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
   if(document.activeElement)document.activeElement.blur();
   play('click');
-  if(k==='ai'){leave();pickLevel()}
+  if(k==='dbsave'){dbSaveNick()}
+  else if(k==='dbretry'){DB.ready=false;DB.booting=false;DB.bootPromise=null;dbBoot()}
+  else if(k==='dbrank'){dbLeaderboard(a.dataset.id||'all')}
+  else if(k==='dbfriends'){dbFriends()}
+  else if(k==='dbfriendadd'){dbFriendAdd()}
+  else if(k==='dbaccept'){dbAcceptFriend(a.dataset.id)}
+  else if(k==='ai'){leave();pickLevel()}
   else if(k==='tut')startTutorial();
   else if(k==='hr')hrPickTeam();
   else if(k==='hrteam')hrPickBatter(+a.dataset.id);
@@ -2215,5 +2334,5 @@ function loop(now){
     if(++errN>=5){errN=0;try{if(S&&S.ph!=='over'){g.setTransform(1,0,0,1,0,0);toReady()}}catch(_){}}   // 연속 오류: 이번 타석을 접고 준비 상태로 복구
   }
   requestAnimationFrame(loop)}
-menu();requestAnimationFrame(loop);
+menu();requestAnimationFrame(loop);dbBoot();
 </script></body></html>
