@@ -129,13 +129,14 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 <div class="row" id="chatQuick"><button class="s">ㅋㅋㅋ</button><button class="s">나이스!</button><button class="s">잠깐만</button><button class="s">준비됐어</button><button class="s">한 판 더!</button><button class="s">아니</button><button class="s">렉 걸렸어</button><button class="s">아깝다</button><button class="s">미안해</button><button class="s">수고했어</button></div>
 <div class="row" style="flex-wrap:nowrap"><input id="chatInput" maxlength="60" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send"><button id="chatSend">보내기</button><button id="chatClose" class="s">닫기</button></div></div></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>if(!window.Peer)document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // 구형 iPad Safari(16 미만)에는 둥근 사각형 그리기(roundRect)가 없어서 대신 구현
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.22.0';
+const VERSION='2.22.1';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
@@ -1949,6 +1950,7 @@ function openSettings(){
   setUI(`<h1>⚙️ 설정</h1><p>${mode==='ai'?'게임이 일시정지됐어요':(net&&net.spec?'관전 중이에요. 나가도 경기는 계속돼요.':'친구 대전은 멈추지 않아요. 나가면 경기가 끝나요.')}</p><h3>조작 방식</h3><div class="three"><button data-a="controlJoy" class="${controlMode==='joystick'?'':'s'}">🕹️ 조이스틱</button><button data-a="controlZone" class="${controlMode==='zone'?'':'s'}">🎯 드래그&놓기</button></div><p class="dim">드래그&놓기: 화면을 드래그해 조준하고 손을 놓으면 투구(수비)·스윙(타격)!</p><button data-a="resume">▶ 계속하기</button>${soundButtons()}<button class="s" data-a="back">🏠 홈으로 나가기</button>`);
   settingsOpen=true}
 function setUI(h){settingsOpen=false;ov.className='';ov.innerHTML=h;ov.style.display=h?'flex':'none'}
+function diag(m){const e=document.getElementById('diag');if(e)e.textContent=m}
 function note(t){const n=document.getElementById('note');if(n)n.textContent=t}
 function menu(msg){
   mode='menu';S=null;TUT=null;
@@ -2411,7 +2413,7 @@ const SILENT=3000,GIVEUP=180000;                  // 무응답 판정 / 재연�
 const RETRY=6000,JOIN_LIMIT=40000;                // 접속 재시도 간격 / 처음 입장 제한 시간(ms)
 // 방장에게 접속 시도. 아직 안 열린 이전 시도는 버리고 하나만 유지
 function dial(n){
-  n.tried=Date.now();
+  n.tried=Date.now();n.tries=(n.tries||0)+1;if(!n.joined&&!n.host&&!n.spec)diag('방 '+n.code+' 접속 시도 '+n.tries+'회…');
   if(n.pending&&!n.pending.open)try{n.pending.close()}catch(e){}
   try{n.pending=n.peer.connect(n.id,{metadata:{key:n.key},reliable:true});attach(n,n.pending)}catch(e){}}
 const waiting=()=>!!(mode!=='menu'&&net&&net.joined&&(net.down||net.peerAway||document.hidden));
@@ -2451,7 +2453,7 @@ document.addEventListener('visibilitychange',()=>{
 function connect(code,host){
   if(!window.Peer){note('온라인을 쓸 수 없어요. 인터넷 연결을 확인하고 다시 열어주세요.');return}
   leave();note('연결 중…');
-  if(!host)setUI(`<h1>연결 중…</h1><p id="note">0초</p><p>방장이 게임 화면을 켜 둬야 연결돼요</p><button class="s" data-a="back">취소</button>`);
+  if(!host)setUI(`<h1>연결 중…</h1><p id="note">0초</p><p id="diag" class="dim">서버에 접속하는 중…</p><p>방장이 게임 화면을 켜 둬야 연결돼요</p><button class="s" data-a="back">취소</button>`);
   const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,   // 같은 버전끼리만 연결
     peer=new Peer(host?id:undefined);
   const n=net={peer,id,conn:null,host,code,key:host?null:genCode()+genCode(),picks:[null,null],myPick:null,opened:false,joined:false,down:false,peerAway:false,last:0,
@@ -2473,7 +2475,7 @@ function connect(code,host){
       if(el>JOIN_LIMIT){clearInterval(n.timer);return lost('방에 연결하지 못했어요. 코드와 방장 화면을 확인해 주세요.')}
       if(n.opened&&Date.now()-n.tried>RETRY)dial(n)},500)}
   peer.on('open',()=>{if(net!==n||n.opened)return;n.opened=true;
-    if(host){mode='lobby';lobby();ldStart();ldAnnounce()}else dial(n)});
+    if(host){mode='lobby';lobby();ldStart();ldAnnounce()}else{diag('서버 연결됨 · 방 '+code+' 찾는 중…');dial(n)}});
   peer.on('connection',c=>{
     if(host&&c.metadata&&c.metadata.spec){            // 관전자: 보기만 하고 보내는 입력은 모두 무시
       c.on('open',()=>{
@@ -2488,11 +2490,11 @@ function connect(code,host){
     attach(n,c)});
   peer.on('disconnected',()=>{if(net===n&&!peer.destroyed&&!document.hidden)setTimeout(()=>{if(net===n&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}},1000)});
   // 방을 만든 뒤(코드를 보내러 다른 앱에 간 경우 등)의 통신 오류는 재연결로 처리
-  peer.on('error',e=>{if(!host&&e&&e.type==='peer-unavailable')return;if(net===n&&!n.joined&&!(host&&n.opened))lost(host?'방을 만들지 못했어요.':'방에 연결하지 못했어요.')})}
+  peer.on('error',e=>{if(!host&&net===n&&!n.joined)diag(e&&e.type==='peer-unavailable'?'방 '+code+'을(를) 못 찾았어요. 방장이 방을 만들어 대기실에 있는지, 같은 버전 파일인지 확인 중…':'오류: '+(e&&e.type||e));if(!host&&e&&e.type==='peer-unavailable')return;if(net===n&&!n.joined&&!(host&&n.opened))lost(host?'방을 만들지 못했어요.':'방에 연결하지 못했어요.')})}
 function spectate(code){
   if(!window.Peer){note('온라인을 쓸 수 없어요. 인터넷 연결을 확인하고 다시 열어주세요.');return}
   leave();
-  setUI(`<h1>관전 연결 중…</h1><p id="note">0초</p><p>방장이 게임 화면을 켜 둬야 관전할 수 있어요 (최대 30초 동안 계속 시도해요)</p><button class="s" data-a="back">취소</button>`);
+  setUI(`<h1>관전 연결 중…</h1><p id="note">0초</p><p id="diag" class="dim">서버에 접속하는 중…</p><p>방장이 게임 화면을 켜 둬야 관전할 수 있어요 (최대 30초 동안 계속 시도해요)</p><button class="s" data-a="back">취소</button>`);
   const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,peer=new Peer();
   const n=net={peer,id,conn:null,host:false,spec:true,code,picks:[null,null],joined:false,down:false,peerAway:false,last:Date.now(),send(){}};
   myTeam=1;const t0=Date.now();
@@ -2507,9 +2509,9 @@ function spectate(code){
     c.on('open',()=>{if(net!==n||n.joined||n.conn!==c){try{c.close()}catch(e){}return}n.joined=true;mode='specwait';specWait()});
     c.on('data',d=>{if(net===n&&n.conn===c)specData(d)});
     c.on('close',()=>{if(net===n&&n.conn===c&&n.joined)lost('방장과의 연결이 끊겼어요.')})};
-  peer.on('open',()=>{if(net!==n)return;n.opened=true;dialS()});
+  peer.on('open',()=>{if(net!==n)return;n.opened=true;diag('서버 연결됨 · 방 '+code+' 찾는 중…');dialS()});
   n.retry=setInterval(()=>{if(net!==n||n.joined){clearInterval(n.retry);return}if(n.opened&&Date.now()-n.tried>4000)dialS()},1000);
-  peer.on('error',e=>{if(net!==n||n.joined)return;if(e&&e.type==='peer-unavailable'){if(Date.now()-t0>20000)lost('방을 찾지 못했어요. 방 코드를 확인해 주세요.');return}if(!n.opened)lost('관전 연결에 실패했어요.')})}
+  peer.on('error',e=>{if(net!==n||n.joined)return;diag(e&&e.type==='peer-unavailable'?'방 '+code+'을(를) 못 찾았어요. 계속 시도 중…':'오류: '+(e&&e.type||e));if(e&&e.type==='peer-unavailable'){if(Date.now()-t0>20000)lost('방을 찾지 못했어요. 방 코드를 확인해 주세요.');return}if(!n.opened)lost('관전 연결에 실패했어요.')})}
 function specWait(d){
   const n=net,pk=(d&&d.picks)||n.picks;if(d&&d.picks)n.picks=pk;
   const nm=i=>pk[i]!=null&&TEAMS[pk[i]]?TEAMS[pk[i]][0]:'팀 고르는 중…';
