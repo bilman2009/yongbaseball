@@ -135,7 +135,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.21.0';
+const VERSION='2.22.0';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
@@ -1309,10 +1309,11 @@ function drawPitchView(){
 
 function drawHUD(){
   g.fillStyle='rgba(0,0,0,.72)';g.fillRect(-OX,0,W,86);
-  const label=t=>TEAMS[S.team[t]][1]+(t===myTeam?'(나)':'');
+  const sp=!!(net&&net.spec),label=t=>TEAMS[S.team[t]][1]+(t===myTeam&&!sp?'(나)':'');
   [0,1].forEach(t=>{dot(14,22+t*28,7,kit(t));text(label(t),26,28+t*28,15,'#fff','left');text(String(S.score[t]),104,29+t*28,22,'#ffca28','left')});
   text((S.inn>S.max?'연장 ':'')+S.inn+'회'+(S.half?'말':'초'),170,36,20);
-  text(offense()===myTeam?'공격 (타자)':'수비 (투수)',170,64,14,'#a5d6a7');
+  text(sp?TEAMS[S.team[offense()]][1]+' 공격':offense()===myTeam?'공격 (타자)':'수비 (투수)',170,64,14,'#a5d6a7');
+  if(net&&net.host&&net.specs&&net.specs.length)text('👀 '+net.specs.length,452,16,12,'#cfd8dc');
   [['B',S.balls,3,'#66bb6a'],['S',S.strikes,2,'#ffca28'],['O',S.outs,2,'#ef5350']].forEach((r,j)=>{
     text(r[0],262,24+j*24,15);for(let i=0;i<r[2];i++)circle(284+i*22,19+j*24,7,i<r[1]?r[3]:'#555')});
   [[430,44],[406,22],[382,44]].forEach((b,i)=>{
@@ -1350,7 +1351,7 @@ function setControlMode(v){if(v!=='joystick'&&v!=='zone')return;controlMode=v;dr
 function buttons(){
   return WIDE?baseButtons().map(b=>Object.assign({},b,{x:b.x+W-480,y:b.y-180})):baseButtons()}
 function baseButtons(){
-  if(!S||S.ph==='over')return[];
+  if(!S||S.ph==='over'||(net&&net.spec))return[];
   if(S.hr)return[{k:'a',l:'스윙!',x:376,y:680,r:62,c:'#ffca28'}];
   const bat=offense()===myTeam;
   if(bat)return[{k:'a',l:S.ph!=='play'?'스윙!':goingForward()?'돌아가!':'달려!',x:376,y:680,r:62,c:'#ffca28'},
@@ -1408,7 +1409,7 @@ const AIM={bx:0,bz:0,mx:0,mz:0};                      // 친구 대전 손님: �
 function isGuest(){return mode==='online'&&!!net&&!net.host}
 function sendAim(force){const t=performance.now();if(!force&&t-aimSendT<30)return;aimSendT=t;try{net.send({t:'aim',bx:AIM.bx,bz:AIM.bz,mx:AIM.mx,mz:AIM.mz})}catch(e){}}
 function aimFromSnap(){                                // 손님: 호스트 상태를 받은 뒤, 내가 드래그 중인 조준 위치를 다시 덮어씀
-  if(!S)return;
+  if(!S||(net&&net.spec))return;
   if(S.ph==='ready'||S.ph==='pitch'){
     if(controlMode==='zone'){if(offense()===myTeam){S.bx=AIM.bx;S.bz=AIM.bz}else if(S.ph==='ready'&&defense()===myTeam){S.mx=AIM.mx;S.mz=AIM.mz}}
   }else{AIM.bx=S.bx||0;AIM.bz=S.bz||0;AIM.mx=S.mx||0;AIM.mz=S.mz||0}}
@@ -1433,6 +1434,7 @@ function drawPitchSlider(){
 function joyOn(){return controlMode==='joystick'||!!(S&&S.ph==='play')}   // 드래그 모드여도 인플레이(수비 이동)에는 조이스틱 사용
 function drawControls(){
   if(!WIDE){g.fillStyle='#102418';g.fillRect(0,600,W,160)}
+  if(net&&net.spec){text('👀 관전 중 · 방장 '+TEAMS[S.team[0]][1]+' vs '+TEAMS[S.team[1]][1],W/2,WIDE?566:650,14,'#ffe082');return}
   if(joyOn()){
     circle(JOY.x,JOY.y,JOY.r,'rgba(0,0,0,.35)');
     g.lineWidth=2;g.strokeStyle='#4a6a55';g.beginPath();g.arc(JOY.x,JOY.y,JOY.r,0,7);g.stroke();
@@ -1447,6 +1449,7 @@ function drawControls(){
     if(b.s)text(b.s,b.x,b.y+17,10,dark?'#555':'#aaa')}}
 function hint(){
   if(S.ph==='over')return'';
+  if(net&&net.spec)return'';
   if(S.hr&&S.ph==='play')return'';
   const bat=offense()===myTeam;
   if(bat&&S.steal&&S.ph==='ready')return'🏃 도루 준비! 투구가 들어오면 출발 (R: 취소)';
@@ -1514,6 +1517,7 @@ function localAxis(){
   if(joyId!==null){x=joy.x;y=joy.y}
   return[x,y]}
 function act(k,extra){
+  if(net&&net.spec)return;
   if(!S||S.ph==='over'||settingsOpen||waiting()||(TUT&&TUT.modal))return;
   const a=Object.assign({k},extra||{});
   if(k==='a'&&S.pitch){revealSpd(S.pitch);a.pid=S.pitch.id;a.at=S.pitch.t;a.bx=S.bx;a.bz=S.bz}
@@ -1522,7 +1526,7 @@ function act(k,extra){
 function cpos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
 function setJoy(x,y){let dx=(x-JOY.x)/45,dy=(JOY.y-y)/45;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}if(m<.18)dx=dy=0;joy={x:dx,y:dy}}
 cv.addEventListener('pointerdown',e=>{
-  e.preventDefault();const[x,y]=cpos(e);
+  e.preventDefault();if(net&&net.spec)return;const[x,y]=cpos(e);
   if(phOpen){const P=PHP(),b=benchOf(myTeam);
     if(x>=P.x&&x<=P.x+P.w&&y>=P.y&&y<=P.y+P.h){for(let k=0;k<b.length;k++){const yy=P.y+54+k*54;if(y>=yy&&y<yy+48){act('pinch',{i:b[k]});phOpen=false}}}
     else phOpen=false;
@@ -1549,10 +1553,11 @@ for(const n of['pointerup','pointercancel'])document.addEventListener(n,e=>{if(e
 cv.addEventListener('lostpointercapture',e=>{if(e.pointerId===dragId)setTimeout(()=>{if(e.pointerId===dragId&&dragLast)endDrag(null)},0)});
 document.addEventListener('keydown',e=>{
   if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
-  if(e.code==='KeyT'&&net&&net.joined){e.preventDefault();chatShow(true);chatInput.focus();return}
+  if(e.code==='KeyT'&&net&&net.joined&&!net.spec){e.preventDefault();chatShow(true);chatInput.focus();return}
   if(e.code==='Escape'&&!chatBox.hidden){chatShow(false);return}
   if(e.code==='Escape'){if(TUT&&TUT.modal)return;if(settingsOpen)setUI('');else openSettings();return}
   if(settingsOpen)return;
+  if(net&&net.spec)return;
   if(/^(Arrow|Key[WASD]$)/.test(e.code)){e.preventDefault();keys.add(e.code)}
   if(e.repeat)return;
   if(e.code==='Space'||e.code==='Enter'){if(S&&mode!=='menu'){e.preventDefault();act('a')}}
@@ -1722,7 +1727,7 @@ function listen(){
     else if(m.startsWith('파울'))play('foul');
     else if(m.startsWith('스트라이크')||m.startsWith('헛스윙'))play('strike');
     else if(m==='볼')play('ball')}
-  if(now.over&&!p.over)play(S.score[myTeam]>=S.score[1-myTeam]?'win':'lose')}
+  if(now.over&&!p.over&&!(net&&net.spec))play(S.score[myTeam]>=S.score[1-myTeam]?'win':'lose')}
 
 // ================= 채팅 (친구 대전) =================
 const $=id=>document.getElementById(id);
@@ -1941,7 +1946,7 @@ let settingsOpen=false;
 function openSettings(){
   if(!S||S.ph==='over'||(mode!=='ai'&&mode!=='online'))return;
   keys.clear();joyId=null;joy={x:0,y:0};
-  setUI(`<h1>⚙️ 설정</h1><p>${mode==='ai'?'게임이 일시정지됐어요':'친구 대전은 멈추지 않아요. 나가면 경기가 끝나요.'}</p><h3>조작 방식</h3><div class="three"><button data-a="controlJoy" class="${controlMode==='joystick'?'':'s'}">🕹️ 조이스틱</button><button data-a="controlZone" class="${controlMode==='zone'?'':'s'}">🎯 드래그&놓기</button></div><p class="dim">드래그&놓기: 화면을 드래그해 조준하고 손을 놓으면 투구(수비)·스윙(타격)!</p><button data-a="resume">▶ 계속하기</button>${soundButtons()}<button class="s" data-a="back">🏠 홈으로 나가기</button>`);
+  setUI(`<h1>⚙️ 설정</h1><p>${mode==='ai'?'게임이 일시정지됐어요':(net&&net.spec?'관전 중이에요. 나가도 경기는 계속돼요.':'친구 대전은 멈추지 않아요. 나가면 경기가 끝나요.')}</p><h3>조작 방식</h3><div class="three"><button data-a="controlJoy" class="${controlMode==='joystick'?'':'s'}">🕹️ 조이스틱</button><button data-a="controlZone" class="${controlMode==='zone'?'':'s'}">🎯 드래그&놓기</button></div><p class="dim">드래그&놓기: 화면을 드래그해 조준하고 손을 놓으면 투구(수비)·스윙(타격)!</p><button data-a="resume">▶ 계속하기</button>${soundButtons()}<button class="s" data-a="back">🏠 홈으로 나가기</button>`);
   settingsOpen=true}
 function setUI(h){settingsOpen=false;ov.className='';ov.innerHTML=h;ov.style.display=h?'flex':'none'}
 function note(t){const n=document.getElementById('note');if(n)n.textContent=t}
@@ -2296,11 +2301,16 @@ async function shareResult(){
     shNote(ok?'기록을 복사했어요. 붙여넣어 공유하세요!':'복사하지 못했어요')}catch(e){shNote('복사하지 못했어요')}}
 function showEnd(){
   if(S&&S.hr)return derbyEnd();
+  if(net&&net.spec)return showEndSpec();
   const freshResult=!overShown;overShown=true;
   const m=S.score[myTeam],o=S.score[1-myTeam],earned=freshResult?achRecordGame(m,o):[],userName=DB.profile?.nickname||'나';
   if(m>best){best=m;try{localStorage.setItem('bb_best',best)}catch(e){}}
   setUI(`${m>o?'<div class="confetti">'+Array.from({length:40},(_,i)=>`<i style="left:${(i*2.5+Math.random()*2).toFixed(1)}%;background:hsl(${i*47%360},90%,60%);animation-duration:${(2.5+Math.random()*2.5).toFixed(1)}s;animation-delay:-${(Math.random()*4).toFixed(1)}s"></i>`).join('')+'</div>':''}<h1>${m>o?'🏆 승리!':m<o?'😢 패배':'🤝 무승부'}</h1><p style="font-size:22px">${TEAMS[S.team[myTeam]][1]}(${escHtml(userName)}) ${m} : ${o} ${TEAMS[S.team[1-myTeam]][1]}(${escHtml(playerNick(1-myTeam))})</p>${mode==='ai'?`<p>AI 난이도: ${LEVELS[level].n}</p>`:''}${achAwardHTML(earned)}${streakHTML()}<div class="rec" id="rec">${recHTML()}</div><button data-a="share">📤 기록·하이라이트 공유</button><p id="shnote"></p>${mode==='online'&&net&&net.host?'<p id="rankresult" class="dim">랭킹 결과 저장 중…</p>':''}${endButtons()}`);
   ov.classList.add('end');if(m>o)ov.classList.add('win');if(mode==='online'&&net&&net.host&&!net.rankSubmitted){net.rankSubmitted=true;dbRecordOnlineMatch()}}
+function showEndSpec(){
+  overShown=true;const a=S.score[0],b=S.score[1];
+  setUI(`<h1>경기 종료</h1><p style="font-size:22px">${TEAMS[S.team[0]][1]} ${a} : ${b} ${TEAMS[S.team[1]][1]}</p><div class="rec" id="rec">${recHTML()}</div><p class="dim">같은 방에서 새 경기가 시작되면 자동으로 이어서 관전해요</p><button class="s" data-a="back">홈으로</button>`);
+  ov.classList.add('end')}
 // 경기 종료 버튼: 같은 팀으로 바로 다시 하기 (친구 대전은 둘 다 눌러야 시작)
 function endButtons(){
   if(mode==='ai')return'<button data-a="again">🔄 다시 하기</button><button class="s" data-a="ai">난이도·팀 바꾸기</button><button class="s" data-a="back">홈으로</button>';
@@ -2323,17 +2333,19 @@ function lost(m){leave();menu(m)}
 const HUB='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-hub';
 const LD={peer:null,hub:false,conn:null,ok:false,rooms:new Map(),list:[],retry:0};
 const CODE_RE=/^\d{4}$/;
+const MAXSPEC=8;                                   // 방 하나당 최대 관전 인원
+const SPEC_FWD={s:1,lobby:1,bye:1};               // 방장이 관전자에게도 보내는 메시지
 function ldRooms(){const now=Date.now();for(const[k,r]of LD.rooms)if(now-r.ts>12000)LD.rooms.delete(k);
-  return[...LD.rooms.values()].map(r=>({code:r.code,full:r.full,age:now-r.since}))}
+  return[...LD.rooms.values()].map(r=>({code:r.code,full:r.full,live:r.live,spec:r.spec,age:now-r.since}))}
 function ldMsg(c,d){
   if(!d||typeof d!=='object')return;
   if(d.t==='list'){if(c)try{c.send({t:'rooms',rooms:ldRooms()})}catch(e){}}
   else if(d.t==='room'&&typeof d.code==='string'&&CODE_RE.test(d.code)){
     if(LD.rooms.size>=300&&!LD.rooms.has(d.code))return;
-    const o=LD.rooms.get(d.code);LD.rooms.set(d.code,{code:d.code,full:!!d.full,ts:Date.now(),since:o?o.since:Date.now(),c})}
+    const o=LD.rooms.get(d.code);LD.rooms.set(d.code,{code:d.code,full:!!d.full,live:!!d.live,spec:Math.max(0,Math.min(99,+d.spec||0)),ts:Date.now(),since:o?o.since:Date.now(),c})}
   else if(d.t==='gone'){const o=LD.rooms.get(d.code);if(o&&o.c===c)LD.rooms.delete(d.code)}}
 function ldSend(d){if(LD.hub)ldMsg(null,d);else if(LD.conn&&LD.conn.open)try{LD.conn.send(d)}catch(e){}}
-const ldWanted=()=>mode==='rooms'||!!net;
+const ldWanted=()=>mode==='rooms'||!!(net&&!net.spec);
 function ldStart(){
   if(!window.Peer||LD.peer)return;
   clearTimeout(LD.retry);
@@ -2354,13 +2366,13 @@ function ldJoin(){
     const c=p.connect(HUB,{reliable:true});LD.conn=c;
     c.on('open',()=>{if(LD.peer!==p)return;LD.ok=true;ldSend({t:'list'});ldAnnounce();renderRooms()});
     c.on('data',d=>{if(d&&d.t==='rooms'&&Array.isArray(d.rooms)){
-      LD.list=d.rooms.slice(0,100).filter(r=>r&&typeof r.code==='string'&&CODE_RE.test(r.code)).map(r=>({code:r.code,full:!!r.full,age:+r.age||0}));renderRooms()}});
+      LD.list=d.rooms.slice(0,100).filter(r=>r&&typeof r.code==='string'&&CODE_RE.test(r.code)).map(r=>({code:r.code,full:!!r.full,live:!!r.live,spec:+r.spec||0,age:+r.age||0}));renderRooms()}});
     c.on('close',()=>{if(LD.peer===p)ldReset()})});
   p.on('error',e=>{if(LD.peer===p)ldReset()})}
 function ldReset(){                                // 목록 담당이 사라졌으면 잠시 뒤 다시 시도 (내가 담당이 될 수도 있음)
   const p=LD.peer;LD.peer=null;LD.conn=null;LD.ok=false;LD.hub=false;LD.list=[];try{p&&p.destroy()}catch(e){}
   clearTimeout(LD.retry);if(ldWanted())LD.retry=setTimeout(ldStart,800+Math.random()*2200);renderRooms()}
-function ldAnnounce(){if(net&&net.host&&mode==='lobby')ldSend({t:'room',code:net.code,full:!!(net.conn&&net.conn.open)})}
+function ldAnnounce(){if(net&&net.host&&(mode==='lobby'||mode==='online'))ldSend({t:'room',code:net.code,full:!!(net.conn&&net.conn.open),live:mode==='online',spec:net.specs?net.specs.length:0})}
 setInterval(()=>{
   if(!LD.peer&&ldWanted()&&!LD.retry)ldStart();
   if(mode==='rooms'){if(LD.hub){LD.list=ldRooms();renderRooms()}else if(LD.ok)ldSend({t:'list'})}
@@ -2370,7 +2382,7 @@ function renderRooms(){
   const el=document.getElementById('rl');if(!el||mode!=='rooms')return;
   const st=!window.Peer?'온라인을 쓸 수 없어요':LD.ok?'':'방 목록 연결 중…',rs=LD.list;
   el.innerHTML=(st?`<p class="dim">${st}</p>`:'')+(LD.ok&&!rs.length?'<p class="dim">열린 방이 없어요<br>방을 만들어 보세요!</p>':'')+
-    rs.map(r=>`<button class="room" data-a="room" data-id="${r.code}" ${r.full?'disabled':''}><span>🏠 방 ${r.code}</span><span>${r.full?'가득 참':ageText(r.age)+' · 입장 ▶'}</span></button>`).join('')}
+    rs.map(r=>r.full?`<button class="room" data-a="spec" data-id="${r.code}" style="background:linear-gradient(#2e7d32,#1b5e20);box-shadow:0 3px 0 #0d3a10,0 6px 10px rgba(0,0,0,.3)" ${r.spec>=MAXSPEC?'disabled':''}><span>🏠 방 ${r.code}${r.live?' ⚾':''}</span><span>${r.spec>=MAXSPEC?'관전 가득 참':'👀 관전'+(r.spec?' '+r.spec:'')+' ▶'}</span></button>`:`<button class="room" data-a="room" data-id="${r.code}"><span>🏠 방 ${r.code}</span><span>${ageText(r.age)} · 입장 ▶</span></button>`).join('')}
 function roomsScreen(){
   leave();mode='rooms';S=null;ldStart();
   setUI(`<h1>🌐 온라인 대전</h1><p class="dim">열려 있는 방을 눌러 입장하세요</p><div id="rl" class="rooms"></div>
@@ -2380,7 +2392,7 @@ function roomsScreen(){
 function lobby(){
   const n=net,full=!!(n.conn&&n.conn.open),pk=n.picks,me=n.host?0:1,mine=pk[me],opp=pk[1-me],ready=full&&pk[0]!=null&&pk[1]!=null;
   setUI(`<h1>대기실</h1><div class="code">${n.code.toUpperCase()}</div>
-  <p>${n.host?'친구에게 코드를 알려주세요 (방 목록에도 보여요)':'방에 입장했어요'} · ${full?'👥 2명 모였어요!':'친구를 기다리는 중…'}</p>
+  <p>${n.host?'친구에게 코드를 알려주세요 (방 목록에도 보여요)':'방에 입장했어요'} · ${full?'👥 2명 모였어요!':'친구를 기다리는 중…'}${n.host&&n.specs&&n.specs.length?` · 👀 관전 ${n.specs.length}명`:''}</p>
   <p>내 팀: <b>${mine!=null?TEAMS[mine][0]:'아직 안 골랐어요'}</b>${full?` · 상대: <b>${opp!=null?TEAMS[opp][0]:'고르는 중…'}</b>`:''}</p>
   <div class="teams">${TEAMS.map((t,i)=>`<button data-a="lteam" data-id="${i}" ${opp===i?'disabled':''} style="background:${t[2]};${mine===i?'outline:4px solid #ffca28;outline-offset:2px':''}">${mine===i?'✔ ':''}${t[0]}</button>`).join('')}</div>
   ${n.host?`<div style="display:flex;gap:8px;width:min(400px,100%)">${INNS.map(v=>`<button class="${v===inns?'':'s'}" data-a="linn" data-id="${v}" style="width:100%;padding:10px 4px">${v}회</button>`).join('')}</div>`:`<p>이닝 수: <b>${n.inn?n.inn+'회':'방장이 정해요'}</b></p>`}
@@ -2417,7 +2429,7 @@ function attach(n,conn){
   conn.on('data',d=>{if(net!==n)return;n.last=Date.now();n.down=false;onData(d)});
   conn.on('close',()=>{if(net!==n||n.conn!==conn||(S&&S.over))return;markDown(n)})}
 function netTick(){
-  const n=net;if(!n||!n.joined||(S&&S.over))return;
+  const n=net;if(!n||!n.joined||n.spec||(S&&S.over))return;
   const now=Date.now();
   n.send({t:'hb',away:document.hidden});
   if(document.hidden)return;
@@ -2433,7 +2445,7 @@ document.addEventListener('visibilitychange',()=>{
   n.send({t:'hb',away:document.hidden});
   if(!document.hidden){
     n.last=Date.now();if(n.down)n.downAt=Date.now();
-    if(n.joined&&!n.host&&!(n.conn&&n.conn.open)){markDown(n);n.tried=0;netTick()}   // 돌아오자마자 재접속
+    if(n.joined&&!n.host&&!n.spec&&!(n.conn&&n.conn.open)){markDown(n);n.tried=0;netTick()}   // 돌아오자마자 재접속
     if(n.peer.disconnected&&!n.peer.destroyed){try{n.peer.reconnect()}catch(e){}}}});
 function connect(code,host){
   if(!window.Peer){note('온라인을 쓸 수 없어요. 인터넷 연결을 확인하고 다시 열어주세요.');return}
@@ -2442,7 +2454,8 @@ function connect(code,host){
   const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,   // 같은 버전끼리만 연결
     peer=new Peer(host?id:undefined);
   const n=net={peer,id,conn:null,host,code,key:host?null:genCode()+genCode(),picks:[null,null],myPick:null,opened:false,joined:false,down:false,peerAway:false,last:0,
-    send(d){if(this.conn&&this.conn.open)try{this.conn.send(d)}catch(e){}}};
+    send(d){if(this.spec)return;if(this.conn&&this.conn.open)try{this.conn.send(d)}catch(e){}
+      if(this.specs&&d&&SPEC_FWD[d.t])for(const c of this.specs)if(c.open)try{c.send(d)}catch(e){}}};
   myTeam=host?0:1;
   if(!host){                                       // 입장될 때까지 반복 시도
     const t0=Date.now();
@@ -2453,12 +2466,52 @@ function connect(code,host){
       if(n.opened&&Date.now()-n.tried>RETRY)dial(n)},500)}
   peer.on('open',()=>{if(net!==n||n.opened)return;n.opened=true;
     if(host){mode='lobby';lobby();ldStart();ldAnnounce()}else dial(n)});
-  peer.on('connection',c=>{                          // 처음 들어온 친구, 또는 같은 친구의 재접속만 받음
+  peer.on('connection',c=>{
+    if(host&&c.metadata&&c.metadata.spec){            // 관전자: 보기만 하고 보내는 입력은 모두 무시
+      c.on('open',()=>{
+        if(net!==n||(n.specs&&n.specs.length>=MAXSPEC)){try{c.send({t:'full'})}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},400);return}
+        (n.specs||(n.specs=[])).push(c);
+        try{c.send(S&&mode==='online'?{t:'s',s:snapshot()}:{t:'lobby',picks:n.picks,inn:inns,nickname:DB.profile?.nickname||'방장'})}catch(e){}
+        if(mode==='lobby')lobby();ldAnnounce()});
+      const rm=()=>{if(n.specs){const i=n.specs.indexOf(c);if(i>=0)n.specs.splice(i,1)}if(net===n){if(mode==='lobby')lobby();ldAnnounce()}};
+      c.on('close',rm);c.on('error',rm);return}
+    // 처음 들어온 친구, 또는 같은 친구의 재접속만 받음
     if(!host||(n.key&&!(c.metadata&&c.metadata.key===n.key))){c.on('open',()=>c.close());return}
     attach(n,c)});
   peer.on('disconnected',()=>{if(net===n&&!peer.destroyed&&!document.hidden)setTimeout(()=>{if(net===n&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}},1000)});
   // 방을 만든 뒤(코드를 보내러 다른 앱에 간 경우 등)의 통신 오류는 재연결로 처리
   peer.on('error',e=>{if(!host&&e&&e.type==='peer-unavailable')return;if(net===n&&!n.joined&&!(host&&n.opened))lost(host?'방을 만들지 못했어요.':'방에 연결하지 못했어요.')})}
+function spectate(code){
+  if(!window.Peer){note('온라인을 쓸 수 없어요. 인터넷 연결을 확인하고 다시 열어주세요.');return}
+  leave();
+  setUI(`<h1>관전 연결 중…</h1><p id="note">0초</p><p>방장이 방을 열어 둬야 관전할 수 있어요</p><button class="s" data-a="back">취소</button>`);
+  const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,peer=new Peer();
+  const n=net={peer,id,conn:null,host:false,spec:true,code,picks:[null,null],joined:false,down:false,peerAway:false,last:Date.now(),send(){}};
+  myTeam=1;const t0=Date.now();
+  n.timer=setInterval(()=>{
+    if(net!==n||n.joined){clearInterval(n.timer);return}
+    const el=Date.now()-t0;note(Math.floor(el/1000)+'초');
+    if(el>15000){clearInterval(n.timer);lost('관전 연결에 실패했어요. 방 코드와 방장 화면을 확인해 주세요.')}},500);
+  peer.on('open',()=>{
+    if(net!==n)return;
+    const c=peer.connect(id,{metadata:{spec:true},reliable:true});n.conn=c;
+    c.on('open',()=>{if(net!==n){try{c.close()}catch(e){}return}n.joined=true;mode='specwait';specWait()});
+    c.on('data',d=>{if(net===n)specData(d)});
+    c.on('close',()=>{if(net===n)lost('방장과의 연결이 끊겼어요.')})});
+  peer.on('error',e=>{if(net===n&&!n.joined)lost('관전 연결에 실패했어요.')})}
+function specWait(d){
+  const n=net,pk=(d&&d.picks)||n.picks;if(d&&d.picks)n.picks=pk;
+  const nm=i=>pk[i]!=null&&TEAMS[pk[i]]?TEAMS[pk[i]][0]:'팀 고르는 중…';
+  setUI(`<h1>👀 관전 대기</h1><div class="code">${n.code}</div><p>${nm(0)} vs ${nm(1)}</p><p class="dim">경기가 시작되면 자동으로 관전 화면으로 넘어가요</p><button class="s" data-a="back">나가기</button>`);ov.classList.add('lob')}
+function specData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='bye')return lost('방이 닫혔어요.');
+  if(d.t==='full')return lost('관전 인원이 가득 찼어요.');
+  if(d.t==='lobby'){if(mode!=='online')specWait(d);return}
+  if(d.t==='s'&&d.s){
+    if(mode!=='online'){mode='online';overShown=false;setUI('')}
+    if(overShown&&d.s.ph!=='over'){overShown=false;setUI('')}
+    S=d.s}}
 function onData(d){
   if(d.t==='bye'){if(!(S&&S.over))lost('상대가 나갔어요.');else{net.left=true;if(overShown)showEnd()}return}
   if(d.t==='again'){net.peerAgain=true;if(net.host)againGo();if(S&&S.ph==='over'&&overShown)showEnd();return}
@@ -2521,9 +2574,11 @@ ov.addEventListener('click',e=>{
   else if(k==='team')chooseTeam(+a.dataset.id);
   else if(k==='online')roomsScreen();
   else if(k==='room'){const c=a.dataset.id;if(CODE_RE.test(c))connect(c,false)}
+  else if(k==='spec'){const c=a.dataset.id;if(CODE_RE.test(c))spectate(c)}
+  else if(k==='specjoin'){const v=document.getElementById('ci').value.trim();if(!/^\d{4}$/.test(v))return note('코드는 숫자 4자리예요.');spectate(v)}
   else if(k==='lteam')lobbyPick(+a.dataset.id);
   else if(k==='host')connect(genCode(),true);
-  else if(k==='joinv')setUI(`<h1>방 참가하기</h1><p>친구에게 받은 숫자 4자리 코드</p><input id="ci" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="숫자 4자리"><button data-a="join">참가</button><button class="s" data-a="online">뒤로</button><p id="note" style="font-size:14px;min-height:18px"></p>`);
+  else if(k==='joinv')setUI(`<h1>방 참가하기</h1><p>친구에게 받은 숫자 4자리 코드</p><input id="ci" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="숫자 4자리"><button data-a="join">참가</button><button class="s" data-a="specjoin">👀 관전하기</button><button class="s" data-a="online">뒤로</button><p id="note" style="font-size:14px;min-height:18px"></p>`);
   else if(k==='join'){const v=document.getElementById('ci').value.trim();if(!/^\d{4}$/.test(v))return note('코드는 숫자 4자리예요.');connect(v,false)}
   else if(k==='start'){if(net&&net.host&&net.conn&&net.conn.open&&net.picks[0]!=null&&net.picks[1]!=null)start('online',net.picks.slice())}
   else if(k==='back'){leave();menu()}});
@@ -2539,7 +2594,7 @@ function loopBody(now){
     if(S.ph==='over'&&!overShown){if(mode==='online'&&net&&net.host)net.send({t:'s',s:snapshot()});showEnd()}}
   phSync();spdWatch();
   listen();
-  chatBtn.hidden=!(net&&net.joined);
+  chatBtn.hidden=!(net&&net.joined&&!net.spec);
   gear.hidden=!(S&&(mode==='ai'||mode==='online')&&S.ph!=='over'&&!settingsOpen)||!!(TUT&&TUT.modal);
   tskip.hidden=!(TUT&&!TUT.modal&&S&&S.ph!=='over'&&!settingsOpen);
   draw();
