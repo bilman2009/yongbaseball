@@ -135,7 +135,7 @@ button.rr span{flex:1;font-size:12px;white-space:nowrap}
 if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 
 'use strict';
-const VERSION='2.19.6';
+const VERSION='2.21.0';
 const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 수
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
@@ -429,7 +429,7 @@ let ai={wait:0,dt:0,swing:false,steer:0,steerT:0,err:0,think:0,idle:0};
 
 function toReady(){
   if(S.hr&&S.hr.out>=HR_OUTS){S.ph='over';S.over=true;return}     // 홈런레이스: 아웃을 다 쓰면 끝
-  S.steal=false;if(!S.balls&&!S.strikes)S.pkTries=0;S.ph='ready';S.dist=null;S.pitch=null;S.ball=null;S.r=[];S.f=newFielders();S.holder=-1;S.ctl=0;S.mx=0;S.mz=0;S.bx=0;S.bz=0;
+  S.steal=false;guessZone=0;if(!S.balls&&!S.strikes)S.pkTries=0;S.ph='ready';S.dist=null;S.pitch=null;S.ball=null;S.r=[];S.f=newFielders();S.holder=-1;S.ctl=0;S.mx=0;S.mz=0;S.bx=0;S.bz=0;
   ai.wait=S.hr?rand(.55,1):rand(.9,1.8);S.hold=false;S.lefty[offense()]=batLeft(offense());if(!S.balls&&!S.strikes&&isAI(offense()))aiPinch(offense());IN[0].acts.length=0;IN[1].acts.length=0;
   S.ldm[offense()]=aiLead(offense());                                   // 리드는 사람·AI 모두 자동
   if(isAI(offense())&&stealers().length&&Math.random()<STEALP[level])S.steal=true}
@@ -689,7 +689,8 @@ function startPlay(type,ang,D){
   // 인필드 플라이: 무사·1사에 주자 1·2루 또는 만루일 때, 내야수가 평범하게 잡을 수 있는 페어 뜬공은 타자가 자동 아웃. 주자는 밀리지 않으니 태그가 필요
   if(type==='fly'&&!foulBall&&!b.hr&&S.outs<2&&S.bases[0]&&S.bases[1]&&Math.hypot(b.lx,b.ly)<=IFR_DIST){
     S.play.ifr=true;putOut(S.r[0],'인필드 플라이!',true);ifrMsg=true}
-  say(b.hr?'큰 타구!':ifrMsg?'인필드 플라이! 타자 아웃':{ground:'땅볼!',line:'직선타!',fly:'뜬공!'}[type],ifrMsg?1.8:.8);ifrMsg=false}
+  S.hitType=type;S.hitTypeT=2.0;
+  say(b.hr?'큰 타구!':ifrMsg?'인필드 플라이! 타자 아웃':{ground:'땅볼!',line:'라인드라이브!',fly:'플라이볼!'}[type],ifrMsg?1.8:1.5);ifrMsg=false}
 
 const IFR_DIST=150*IF;let ifrMsg=false;                // 인필드 플라이 판정 거리(홈에서 낙하 지점까지)
 const LZ=8,LR=4,LPASS=.75;                                  // 직선타는 낮고 빨라서 잡기 어려움 (잡을 수 있는 높이 · 범위)
@@ -1028,7 +1029,7 @@ function endPlay(){
 
 // ================= 진행 =================
 function update(dt){
-  if(S.mt>0)S.mt-=dt;if(S.sw>0)S.sw-=dt;
+  if(S.mt>0)S.mt-=dt;if(S.sw>0)S.sw-=dt;if(S.hitTypeT>0)S.hitTypeT-=dt;
   if(S.ph==='ready'||S.ph==='dead')handStep();
   if(S.ph==='dead'){S.t-=dt;if(S.t<=0)toReady()}
   else if(S.ph==='ready'){
@@ -1140,7 +1141,9 @@ function drawField(){
   if(b&&b.state!=='gone'){
     if(S.holder<0&&(b.state==='air'||b.state==='throw'||b.state==='roll')){const tr=trail;tr.push([fx(b.x),fy(b.y)-b.z*.9]);if(tr.length>9)tr.shift();
       tr.forEach((q,i)=>{g.globalAlpha=i/tr.length*.35;circle(q[0],q[1],2+i*.3,'#fff')});g.globalAlpha=1}else trail.length=0;
-    const sh=Math.max(2.5,4-b.z/40);g.fillStyle='rgba(0,0,0,'+Math.max(.15,.4-b.z/120)+')';g.beginPath();g.ellipse(fx(b.x),fy(b.y),sh*1.3,sh*.8,0,0,7);g.fill();drawBall(fx(b.x),fy(b.y)-(S.holder>=0?10:b.z*.9),4+Math.min(4,b.z/18))}}
+    const sh=Math.max(2.5,4-b.z/40);g.fillStyle='rgba(0,0,0,'+Math.max(.15,.4-b.z/120)+')';g.beginPath();g.ellipse(fx(b.x),fy(b.y),sh*1.3,sh*.8,0,0,7);g.fill();const gx=guessZone&&S.pitch&&S.pitch.fx>=-ZONE&&S.pitch.fx<=ZONE&&S.pitch.fz>=-ZH&&S.pitch.fz<=ZH?(zoneOf(S.pitch.fx,S.pitch.fz)===guessZone):false;
+    if(gx&&S.ph==='pitch'){g.strokeStyle='#ffca28';g.lineWidth=3;g.beginPath();g.arc(fx(b.x),fy(b.y)-(S.holder>=0?10:b.z*.9),11,0,7);g.stroke()}
+    drawBall(fx(b.x),fy(b.y)-(S.holder>=0?10:b.z*.9),4+Math.min(4,b.z/18))}}
 
 // ===== 3D 투구 화면: 포수 뒤에서 본 시점 (공이 점점 커지며 다가옴) =====
 const XS=20,YC=372,YH=YC-8*XS,D0=20.2,ZG=-11.6;        // 1칸=XS px(홈 기준) · 존 중심 y · 눈높이(지평선) · 원근 · 지면 높이
@@ -1238,11 +1241,12 @@ function drawPitchView(){
   // ----- ABS 스트라이크 존 -----
   const zx=240-ZONE*XS,zy=YC-ZH*XS,zw=ZONE*2*XS,zh=ZH*2*XS,zres=p&&p.px!=null?(inZone(p.px,p.pz)?'#b2ff59':'#ff8a80'):'#fff';
   g.fillStyle='rgba(255,255,255,.06)';g.fillRect(zx,zy,zw,zh);
-  g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1;g.beginPath();for(let i=1;i<3;i++){g.moveTo(zx+zw*i/3,zy);g.lineTo(zx+zw*i/3,zy+zh);g.moveTo(zx,zy+zh*i/3);g.lineTo(zx+zw,zy+zh*i/3)}g.stroke();
+  if(guessZone&&offense()===myTeam){const cx=zx+zw/2,cy=zy+zh/2,T={1:[[zx,zy],[zx+zw,zy]],2:[[zx+zw,zy+zh],[zx,zy+zh]],3:[[zx,zy+zh],[zx,zy]],4:[[zx+zw,zy],[zx+zw,zy+zh]]}[guessZone];g.fillStyle='rgba(255,202,40,.28)';g.beginPath();g.moveTo(cx,cy);g.lineTo(T[0][0],T[0][1]);g.lineTo(T[1][0],T[1][1]);g.closePath();g.fill()}
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.5;g.beginPath();g.moveTo(zx,zy);g.lineTo(zx+zw,zy+zh);g.moveTo(zx+zw,zy);g.lineTo(zx,zy+zh);g.stroke();
   g.globalAlpha=p&&p.px!=null?.35:.16;g.strokeStyle=zres;g.lineWidth=8;g.strokeRect(zx,zy,zw,zh);g.globalAlpha=1;g.lineWidth=2.5;g.strokeRect(zx,zy,zw,zh);
-  text('ABS 존',240,zy-7,11,'#cfd8dc');
+  {const gm=guessZone&&offense()===myTeam;text('ABS 존'+(offense()===myTeam?' · '+(gm?GZN[guessZone]+' 게스':'구역 선택'):''),240,zy-7,11,gm?'#ffe082':'#cfd8dc')}
   // ----- 방망이 + 노란 원 (원 안에 공이 오면 맞음 · 크기는 컨택에 비례) -----
-  const rc=HITR*(1+(bt.con-60)/200)*XS,C=P3(S.bx,S.bz,0),H=HP;
+  const rc=HITR*(1+(bt.con-60)/200)*XS,mineBat=offense()===myTeam,C=mineBat?P3(S.bx,S.bz,0):P3(0,0,0),H=HP;
   const batDraw=(rot,al)=>{let dx=C[0]-H[0],dy=C[1]-H[1];const L=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx)+rot;dx=Math.cos(a)*L;dy=Math.sin(a)*L;
     const ux=dx/L,uy=dy/L,ex=H[0]+dx+ux*34,ey=H[1]+dy+uy*34,mx=H[0]+(ex-H[0])*.42,my=H[1]+(ey-H[1])*.42;
     g.globalAlpha=al;g.lineCap='round';
@@ -1253,12 +1257,18 @@ function drawPitchView(){
   if(S.sw>0){const q=S.sw/.25;for(let j=3;j>=1;j--)batDraw(sd*(q+j*.2)*1.3,.1+.05*(4-j));batDraw(sd*q*1.3,1)}
   else batDraw(S.ph==='ready'?Math.sin(tm*5)*.05:0,1);
   circle(H[0],H[1],8,'#222');circle(H[0]-2,H[1]-2,2.5,'rgba(255,255,255,.35)');
-  {const near=p&&S.ph==='pitch'?clamp(1-p.y/MOUND,0,1):0,pl=.5+.5*Math.sin(tm*(6+near*12)),rg=g.createRadialGradient(C[0],C[1],rc*.15,C[0],C[1],rc);
+  if(mineBat){const near=p&&S.ph==='pitch'?clamp(1-p.y/MOUND,0,1):0,pl=.5+.5*Math.sin(tm*(6+near*12)),rg=g.createRadialGradient(C[0],C[1],rc*.15,C[0],C[1],rc);
     rg.addColorStop(0,'rgba(255,214,64,.04)');rg.addColorStop(1,'rgba(255,214,64,'+(.2+.16*near)+')');
     g.fillStyle=rg;g.beginPath();g.arc(C[0],C[1],rc,0,7);g.fill();
     g.strokeStyle='rgba(255,202,40,'+(.1+.2*pl*(.4+near))+')';g.lineWidth=11;g.beginPath();g.arc(C[0],C[1],rc,0,7);g.stroke();g.strokeStyle='#ffd54f';g.lineWidth=3;g.beginPath();g.arc(C[0],C[1],rc,0,7);g.stroke();
     g.save();g.setLineDash([6,6]);g.lineDashOffset=-tm*18;g.strokeStyle='rgba(255,236,160,.65)';g.lineWidth=1.5;g.beginPath();g.arc(C[0],C[1],rc*.55,0,7);g.stroke();g.restore();
     g.strokeStyle='rgba(255,236,160,.8)';g.lineWidth=2;g.beginPath();g.moveTo(C[0]-9,C[1]);g.lineTo(C[0]+9,C[1]);g.moveTo(C[0],C[1]-9);g.lineTo(C[0],C[1]+9);g.stroke();circle(C[0],C[1],2.5,'#ffca28')}
+  // ----- 게스히팅 성공: 공이 최종 도착할 위치 표시 (타자 본인 화면에서만) -----
+  if(mineBat&&guessZone&&p&&S.ph==='pitch'&&Math.abs(p.fx)<=ZONE&&Math.abs(p.fz)<=ZH&&zoneOf(p.fx,p.fz)===guessZone){
+    const T=P3(p.fx,p.fz,0),pl3=.5+.5*Math.sin(tm*9);
+    g.strokeStyle='rgba(64,196,255,.3)';g.lineWidth=10;g.beginPath();g.arc(T[0],T[1],13+pl3*3,0,7);g.stroke();
+    g.strokeStyle='#40c4ff';g.lineWidth=3;g.beginPath();g.arc(T[0],T[1],13+pl3*3,0,7);g.moveTo(T[0]-26,T[1]);g.lineTo(T[0]-9,T[1]);g.moveTo(T[0]+9,T[1]);g.lineTo(T[0]+26,T[1]);g.moveTo(T[0],T[1]-26);g.lineTo(T[0],T[1]-9);g.moveTo(T[0],T[1]+9);g.lineTo(T[0],T[1]+26);g.stroke();
+    circle(T[0],T[1],3.5,'#40c4ff');text('게스 성공!',T[0],T[1]-34,12,'#80d8ff')}
   // 투수의 조준점(미트): 내가 투수일 때만
   const mine=defense()===myTeam&&!isAI(defense());
   if(mine&&(S.ph==='ready'||p)){
@@ -1336,6 +1346,12 @@ function drawScoreboard(){
 
 // ---- 터치 컨트롤 ----
 const JOY={x:92,y:680,r:70};
+// 조작 방식: joystick(기본) 또는 ABS 존 직접 터치
+let controlMode='zone',guessZone=0,dragId=null;
+const GZN=['','상','하','좌','우'];
+function zoneOf(x,z){const u=x/ZONE,v=z/ZH;return Math.abs(v)>=Math.abs(u)?(v>=0?1:2):(u<0?3:4)}   // 존 꼭짓점을 잇는 대각선으로 나눈 상·하·좌·우
+try{const cm=localStorage.getItem('db_control_mode');if(cm==='joystick')controlMode='joystick'}catch(e){}
+function setControlMode(v){if(v!=='joystick'&&v!=='zone')return;controlMode=v;dragId=null;dragLast=null;try{localStorage.setItem('db_control_mode',v)}catch(e){}joyId=null;joy={x:0,y:0}}
 // 가로 화면에서는 버튼을 오른쪽 아래로 옮김
 function buttons(){
   return WIDE?baseButtons().map(b=>Object.assign({},b,{x:b.x+W-480,y:b.y-180})):baseButtons()}
@@ -1393,7 +1409,7 @@ function drawPhPanel(){
     text(p.n+(p.p?' '+p.p:'')+' ('+HAND[p.h]+'타)',P.x+20,y+20,15,'#fff','left');
     text('컨택 '+p.con+'  파워 '+p.pow+'  주력 '+p.spd,P.x+20,y+39,13,'#cfd8dc','left')});
   text('한 번 빠진 선수는 다시 못 나와요 · 바깥을 누르면 닫기',P.x+P.w/2,P.y+P.h-8,12,'#aaa')}
-let pitchSliderPointerId=null;
+let pitchSliderPointerId=null,dragLast=null;
 function pitchSlider(){return WIDE?{x1:W-340,x2:W-55,y:450}:{x1:150,x2:460,y:585}}
 function drawPitchSlider(){
   if(!S||S.ph!=='ready'||offense()===myTeam||S.hr)return;
@@ -1403,12 +1419,15 @@ function drawPitchSlider(){
   for(let i=0;i<5;i++){const xx=q.x1+(q.x2-q.x1)*i/4;circle(xx,q.y, i===S.sel?13:7,i===S.sel?'#ffca28':'#cfd8dc');text(names[i],xx,q.y-22, i===S.sel?13:11,i===S.sel?'#ffe082':'#fff')}
   text('구종 선택', (q.x1+q.x2)/2,q.y+28,11,'#cfd8dc');
 }
+function joyOn(){return controlMode==='joystick'||!!(S&&S.ph==='play')}   // 드래그 모드여도 인플레이(수비 이동)에는 조이스틱 사용
 function drawControls(){
   if(!WIDE){g.fillStyle='#102418';g.fillRect(0,600,W,160)}
-  else circle(JOY.x,JOY.y,JOY.r,'rgba(0,0,0,.35)');
-  g.lineWidth=2;g.strokeStyle='#4a6a55';g.beginPath();g.arc(JOY.x,JOY.y,JOY.r,0,7);g.stroke();
-  const t=myTeam,j=IN[t];circle(JOY.x+j.x*40,JOY.y-j.y*40,28,'#78909c');
-  text('▲',JOY.x,JOY.y-48,14);text('▼',JOY.x,JOY.y+58,14);text('◀',JOY.x-54,JOY.y+5,14);text('▶',JOY.x+54,JOY.y+5,14);
+  if(joyOn()){
+    circle(JOY.x,JOY.y,JOY.r,'rgba(0,0,0,.35)');
+    g.lineWidth=2;g.strokeStyle='#4a6a55';g.beginPath();g.arc(JOY.x,JOY.y,JOY.r,0,7);g.stroke();
+    const t=myTeam,j=IN[t];circle(JOY.x+j.x*40,JOY.y-j.y*40,28,'#78909c');
+    text('▲',JOY.x,JOY.y-48,14);text('▼',JOY.x,JOY.y+58,14);text('◀',JOY.x-54,JOY.y+5,14);text('▶',JOY.x+54,JOY.y+5,14);
+  }else text(offense()===myTeam?'👆 화면을 드래그해 위치 조준 · 손을 놓으면 스윙!':'👆 화면을 드래그해 조준 · 손을 놓으면 투구!',240,625,12,'#ffe082');
   drawPitchSlider();
   for(const b of buttons()){
     const c=b.on?'#ffca28':b.c||'#37474f',dark=c==='#ffca28';
@@ -1420,8 +1439,8 @@ function hint(){
   if(S.hr&&S.ph==='play')return'';
   const bat=offense()===myTeam;
   if(bat&&S.steal&&S.ph==='ready')return'🏃 도루 준비! 투구가 들어오면 출발 (R: 취소)';
-  if(S.ph==='ready')return bat?'◀▶▲▼ 노란 원을 공이 올 곳으로 옮기고 스윙':'◀▶▲▼ 조준점 · 구종 고르고 던지기';
-  if(S.ph==='pitch')return bat?'◀▶▲▼ 원을 공에 맞춰요! 홈에 올 때 스윙':'공이 날아가요…';
+  if(S.ph==='ready')return controlMode==='zone'?(bat?'드래그로 타격 위치·게스 구역(상·하·좌·우) 선택':'드래그로 투구 위치 조준 · 놓으면 던져요'):(bat?'◀▶▲▼ 노란 원을 공이 올 곳으로 옮기고 스윙':'◀▶▲▼ 조준점 · 구종 고르고 던지기');
+  if(S.ph==='pitch')return controlMode==='zone'?(bat?'게스 구역에 공이 오면 도착 위치가 표시돼요 · 손을 놓으면 스윙!':'공이 날아가요…'):(bat?'◀▶▲▼ 원을 공에 맞춰요! 홈에 올 때 스윙':'공이 날아가요…');
   if(S.ph==='play')
     return S.play&&S.play.steal?(bat?'도루 중! 스페이스: 진루 ↔ 귀루':'도루! 2·3 버튼으로 송구하세요'):bat?'스윙 버튼(스페이스): 진루 ↔ 귀루':'노란 테두리 야수 이동 → 공 잡고 송구';
   return''}
@@ -1447,7 +1466,9 @@ function draw(){
   if(!S){diamond();g.restore();if(!WIDE){g.fillStyle='#102418';g.fillRect(0,600,W,160)}return}
   const field=S.ph==='play'||S.ph==='pk'||(S.ph==='dead'&&!S.pitch)||S.ph==='over';
   field?drawField():drawPitchView();if(S.ph==='pk')drawPk();
-  S.hr?drawDerbyHUD():drawHUD();g.restore();if(!S.hr)drawScoreboard();drawControls();if(TUT)drawTutFocus();drawPcPanel();drawPhPanel();g.save();g.translate(OX,0);
+  S.hr?drawDerbyHUD():drawHUD();g.restore();if(!S.hr)drawScoreboard();drawControls();
+  if(S.hitTypeT>0&&S.hitType){const lab={ground:'땅볼',line:'라인드라이브',fly:'플라이볼'}[S.hitType];g.fillStyle='rgba(0,0,0,.78)';g.fillRect(145,82,190,38);text('타구: '+lab,240,108,20,S.hitType==='ground'?'#8bc34a':S.hitType==='line'?'#ffca28':'#90caf9')}
+  if(TUT)drawTutFocus();drawPcPanel();drawPhPanel();g.save();g.translate(OX,0);
   if(TUT)drawTutBanner();
   const h=TUT?'':hint();if(h){g.fillStyle='rgba(0,0,0,.5)';g.fillRect(WIDE?60:0,574,WIDE?360:480,26);text(h,240,592,14)}
   if(S.mt>0&&S.msg){
@@ -1499,9 +1520,23 @@ cv.addEventListener('pointerdown',e=>{
     return}
   if(S&&S.ph==='ready'&&offense()!==myTeam&&!S.hr){const q=pitchSlider();if(x>=q.x1-12&&x<=q.x2+12&&Math.abs(y-q.y)<=28){const i=Math.max(0,Math.min(4,Math.round((x-q.x1)/(q.x2-q.x1)*4)));pitchSliderPointerId=e.pointerId;act('p'+i);try{cv.setPointerCapture(e.pointerId)}catch(_){}return}}
   for(const b of buttons())if(b.w?Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<24:dist(x,y,b.x,b.y)<b.r+4)return b.k==='psw'?void(pcOpen=!pcOpen):b.k==='hsw'?void(phOpen=!phOpen):act(b.k);
-  if(joyId===null&&dist(x,y,JOY.x,JOY.y)<JOY.r+25){joyId=e.pointerId;setJoy(x,y);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
-cv.addEventListener('pointermove',e=>{if(e.pointerId===joyId){const[x,y]=cpos(e);setJoy(x,y)}else if(e.pointerId===pitchSliderPointerId&&S&&S.ph==='ready'){const[x]=cpos(e),q=pitchSlider(),i=Math.max(0,Math.min(4,Math.round((x-q.x1)/(q.x2-q.x1)*4)));act('p'+i)}});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.pointerId===joyId){joyId=null;joy={x:0,y:0}}if(e.pointerId===pitchSliderPointerId)pitchSliderPointerId=null});
+  if(controlMode==='zone'&&dragId===null&&S&&['ready','pitch'].includes(S.ph)&&(!S.hr||offense()===myTeam)&&(S.ph==='pitch'?offense()===myTeam:true)){   // 드래그 시작
+    dragId=e.pointerId;dragLast=[x,y];try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    if(offense()===myTeam)guessZone=zoneOf(S.bx,S.bz);
+    return}
+  if(controlMode!=='zone'&&S&&['ready','pitch'].includes(S.ph)&&!S.hr){   // 조이스틱 모드: 존을 눌러 게스 구역만 선택
+    const zx=240-ZONE*XS+OX,zy=YC-ZH*XS,zw=ZONE*2*XS,zh=ZH*2*XS;
+    if(x>=zx&&x<=zx+zw&&y>=zy&&y<=zy+zh){guessZone=zoneOf((clamp((x-zx)/zw,0,1)-.5)*2*ZONE,(.5-clamp((y-zy)/zh,0,1))*2*ZH);return}
+  }
+  if(joyOn()&&joyId===null&&dist(x,y,JOY.x,JOY.y)<JOY.r+25){joyId=e.pointerId;setJoy(x,y);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===dragId&&S&&dragLast){const[x,y]=cpos(e),dx=(x-dragLast[0])/XS*1.4,dz=-(y-dragLast[1])/XS*1.4;dragLast=[x,y];
+    if(offense()===myTeam&&['ready','pitch'].includes(S.ph)){S.bx=clamp(S.bx+dx,-7,7);S.bz=clamp(S.bz+dz,-7,7);guessZone=zoneOf(S.bx,S.bz)}
+    else if(defense()===myTeam&&S.ph==='ready'&&!S.hr){S.mx=clamp(S.mx+dx,-6,6);S.mz=clamp(S.mz+dz,-7,7)}}
+  else if(e.pointerId===joyId){const[x,y]=cpos(e);setJoy(x,y)}else if(e.pointerId===pitchSliderPointerId&&S&&S.ph==='ready'){const[x]=cpos(e),q=pitchSlider(),i=Math.max(0,Math.min(4,Math.round((x-q.x1)/(q.x2-q.x1)*4)));act('p'+i)}});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{
+  if(e.pointerId===dragId){dragId=null;dragLast=null;                      // 손을 놓으면: 투수=던지기 · 타자=스윙
+    if(e.type==='pointerup'&&S&&!settingsOpen){if(S.ph==='ready'&&defense()===myTeam&&!S.hr)act('a');else if(S.ph==='pitch'&&offense()===myTeam)act('a')}}
+  if(e.pointerId===joyId){joyId=null;joy={x:0,y:0}}if(e.pointerId===pitchSliderPointerId)pitchSliderPointerId=null});
 document.addEventListener('keydown',e=>{
   if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
   if(e.code==='KeyT'&&net&&net.joined){e.preventDefault();chatShow(true);chatInput.focus();return}
@@ -1896,7 +1931,7 @@ let settingsOpen=false;
 function openSettings(){
   if(!S||S.ph==='over'||(mode!=='ai'&&mode!=='online'))return;
   keys.clear();joyId=null;joy={x:0,y:0};
-  setUI(`<h1>⚙️ 설정</h1><p>${mode==='ai'?'게임이 일시정지됐어요':'친구 대전은 멈추지 않아요. 나가면 경기가 끝나요.'}</p><button data-a="resume">▶ 계속하기</button>${soundButtons()}<button class="s" data-a="back">🏠 홈으로 나가기</button>`);
+  setUI(`<h1>⚙️ 설정</h1><p>${mode==='ai'?'게임이 일시정지됐어요':'친구 대전은 멈추지 않아요. 나가면 경기가 끝나요.'}</p><h3>조작 방식</h3><div class="three"><button data-a="controlJoy" class="${controlMode==='joystick'?'':'s'}">🕹️ 조이스틱</button><button data-a="controlZone" class="${controlMode==='zone'?'':'s'}">🎯 드래그&놓기</button></div><p class="dim">드래그&놓기: 화면을 드래그해 조준하고 손을 놓으면 투구(수비)·스윙(타격)! 존은 대각선으로 상·하·좌·우 게스 구역이 나뉘어요.</p><button data-a="resume">▶ 계속하기</button>${soundButtons()}<button class="s" data-a="back">🏠 홈으로 나가기</button>`);
   settingsOpen=true}
 function setUI(h){settingsOpen=false;ov.className='';ov.innerHTML=h;ov.style.display=h?'flex':'none'}
 function note(t){const n=document.getElementById('note');if(n)n.textContent=t}
@@ -1914,7 +1949,7 @@ function menu(msg){
   ov.classList.add('home')}
 function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
-  <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 진루 ↔ 귀루<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 조이스틱과 버튼
+  <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 진루 ↔ 귀루<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
   <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·두산·SSG·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
   <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br><b>리드</b>: 1루·2루·3루 주자는 베이스에서 다음 베이스 쪽으로 몇 걸음 떨어져 서요. 리드는 자동으로 잡혀요. 보통은 기본 리드를 잡고, 빠른 주자는 큰 리드를 잡을 때가 있고, 도루 준비 중에는 항상 큰 리드를 잡아요. 리드가 클수록 도루와 진루에 유리하지만 견제사 위험이 커져요. 빠른 주자는 잘 안 잡혀요. 베이스를 떠난 주자는 뜬공이 잡히면 되돌아가야 하고, 리드 중에 태그되면 아웃이에요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
@@ -2067,13 +2102,17 @@ const ACHIEVEMENTS=[
   {id:'cycle_hit',name:'사이클링 히트',desc:'한 타자가 한 경기에서 단타·2루타·3루타·홈런 모두 기록하기',icon:'🔄'},
   {id:'three_hr',name:'홈런을 펑!',desc:'한 타자가 한 경기에서 홈런 3개 기록하기',icon:'💣'},
   {id:'no_walks',name:'완벽한 제구',desc:'한 투수가 한 경기에서 무사사구로 경기를 마치기',icon:'🎯'},
-  {id:'complete_shutout',name:'완봉승',desc:'한 투수가 경기를 끝까지 책임지고 무실점 승리하기',icon:'🧱'}
+  {id:'complete_shutout',name:'완봉승',desc:'한 투수가 경기를 끝까지 책임지고 무실점 승리하기',icon:'🧱'},
+  {id:'streak_2',name:'연승 시작',desc:'2연승 달성하기',icon:'✌️',goal:2,key:'bestStreak'},
+  {id:'streak_3',name:'상승세',desc:'3연승 달성하기',icon:'📈',goal:3,key:'bestStreak'},
+  {id:'streak_5',name:'질주 본능',desc:'5연승 달성하기',icon:'🔥',goal:5,key:'bestStreak'},
+  {id:'streak_10',name:'무적 드래곤',desc:'10연승 달성하기',icon:'🐉',goal:10,key:'bestStreak'}
 ];
 let lastDerby={team:0,bi:0};
-function achLoad(){try{return JSON.parse(localStorage.getItem(ACH_KEY)||'null')||{games:0,wins:0,losses:0,draws:0,derbies:0,bestHr:0,bestDist:0,unlocked:[]}}catch(e){return{games:0,wins:0,losses:0,draws:0,derbies:0,bestHr:0,bestDist:0,unlocked:[]}}}
+function achLoad(){try{const v=JSON.parse(localStorage.getItem(ACH_KEY)||'null');if(v){v.streak=v.streak||0;v.bestStreak=v.bestStreak||0;return v}return {games:0,wins:0,losses:0,draws:0,derbies:0,bestHr:0,bestDist:0,streak:0,bestStreak:0,unlocked:[]}}catch(e){return{games:0,wins:0,losses:0,draws:0,derbies:0,bestHr:0,bestDist:0,streak:0,bestStreak:0,unlocked:[]}}}
 function achSave(a){try{localStorage.setItem(ACH_KEY,JSON.stringify(a))}catch(e){}}
 function achRecordGame(m,o){
-  const a=achLoad();a.games++;if(m>o)a.wins++;else if(m<o)a.losses++;else a.draws++;
+  const a=achLoad();a.games++;if(m>o){a.wins++;a.streak=(a.streak||0)+1;a.bestStreak=Math.max(a.bestStreak||0,a.streak)}else if(m<o){a.losses++;a.streak=0}else a.draws++;   // 연승: 패배하면 끊기고 무승부는 유지
   const before=a.unlocked.slice(),unlock=id=>{if(!a.unlocked.includes(id))a.unlocked.push(id)};
   if(m>o&&o===0)unlock('shutout');
   if(m>=10)unlock('big_score');
@@ -2095,8 +2134,9 @@ function achRecordGame(m,o){
   return a.unlocked.filter(id=>!before.includes(id)).map(id=>ACHIEVEMENTS.find(x=>x.id===id)).filter(Boolean)
 }
 function achRecordDerby(d){const a=achLoad();a.derbies++;a.bestHr=Math.max(a.bestHr,d.hr);a.bestDist=Math.max(a.bestDist,d.dist);const before=a.unlocked.slice();for(const x of ACHIEVEMENTS){if(x.key&&a[x.key]>=x.goal&&!a.unlocked.includes(x.id))a.unlocked.push(x.id)}achSave(a);return a.unlocked.filter(x=>!before.includes(x)).map(id=>ACHIEVEMENTS.find(x=>x.id===id)).filter(Boolean)}
+function streakHTML(){const a=achLoad();if(!a.bestStreak)return'';return `<p style="margin:4px 0">${a.streak>=2?'🔥 <b style="color:#ffca28">'+a.streak+'연승 중!</b>':'현재 '+a.streak+'연승'} <small style="opacity:.8">· 최고 ${a.bestStreak}연승</small></p>`}
 function achAwardHTML(items){return items.length?`<div style="width:min(360px,95%);padding:10px;background:rgba(255,202,40,.15);border:1px solid rgba(255,202,40,.5);border-radius:12px"><b style="color:#ffe082">🎉 업적 달성!</b>${items.map(x=>`<div style="margin-top:5px">${x.icon} <b>${x.name}</b> <small>— ${x.desc}</small></div>`).join('')}</div>`:''}
-function achievementsScreen(){const a=achLoad(),unlocked=a.unlocked||[];setUI(`<h1>🏅 업적</h1><p>${unlocked.length} / ${ACHIEVEMENTS.length}개 달성</p><div style="width:min(380px,96%);max-height:58vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px">${ACHIEVEMENTS.map(x=>{const yes=unlocked.includes(x.id),v=x.key?a[x.key]||0:yes?1:0;return `<div style="padding:11px 7px;border-radius:12px;background:${yes?'rgba(255,202,40,.18)':'rgba(255,255,255,.07)'};border:1px solid ${yes?'rgba(255,202,40,.55)':'rgba(255,255,255,.12)'};opacity:${yes?1:.7}"><div style="font-size:25px">${yes?x.icon:'🔒'}</div><b>${x.name}</b><div style="font-size:11px;opacity:.8;margin-top:4px">${x.desc}</div><small style="color:${yes?'#ffe082':'#b0bec5'}">${yes?'달성 완료':x.key?`${Math.min(v,x.goal)} / ${x.goal}`:'미달성'}</small></div>`}).join('')}</div><p class="dim">업적은 현재 브라우저에 저장돼요.</p><button class="s" data-a="back">홈으로</button>`)}
+function achievementsScreen(){const a=achLoad(),unlocked=a.unlocked||[];setUI(`<h1>🏅 업적</h1><p>${unlocked.length} / ${ACHIEVEMENTS.length}개 달성</p><p style="margin:2px 0">🔥 현재 <b>${a.streak||0}</b>연승 · 🏅 최고 <b>${a.bestStreak||0}</b>연승 · ${a.wins||0}승 ${a.draws||0}무 ${a.losses||0}패</p><div style="width:min(380px,96%);max-height:58vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px">${ACHIEVEMENTS.map(x=>{const yes=unlocked.includes(x.id),v=x.key?a[x.key]||0:yes?1:0;return `<div style="padding:11px 7px;border-radius:12px;background:${yes?'rgba(255,202,40,.18)':'rgba(255,255,255,.07)'};border:1px solid ${yes?'rgba(255,202,40,.55)':'rgba(255,255,255,.12)'};opacity:${yes?1:.7}"><div style="font-size:25px">${yes?x.icon:'🔒'}</div><b>${x.name}</b><div style="font-size:11px;opacity:.8;margin-top:4px">${x.desc}</div><small style="color:${yes?'#ffe082':'#b0bec5'}">${yes?'달성 완료':x.key?`${Math.min(v,x.goal)} / ${x.goal}`:'미달성'}</small></div>`}).join('')}</div><p class="dim">업적은 현재 브라우저에 저장돼요.</p><button class="s" data-a="back">홈으로</button>`)}
 
 const hrBest=()=>{try{return JSON.parse(localStorage.getItem(HR_KEY)||'null')||{hr:0,dist:0,max:0}}catch(e){return{hr:0,dist:0,max:0}}};
 function hrPickTeam(){
@@ -2249,7 +2289,7 @@ function showEnd(){
   const freshResult=!overShown;overShown=true;
   const m=S.score[myTeam],o=S.score[1-myTeam],earned=freshResult?achRecordGame(m,o):[],userName=DB.profile?.nickname||'나';
   if(m>best){best=m;try{localStorage.setItem('bb_best',best)}catch(e){}}
-  setUI(`${m>o?'<div class="confetti">'+Array.from({length:40},(_,i)=>`<i style="left:${(i*2.5+Math.random()*2).toFixed(1)}%;background:hsl(${i*47%360},90%,60%);animation-duration:${(2.5+Math.random()*2.5).toFixed(1)}s;animation-delay:-${(Math.random()*4).toFixed(1)}s"></i>`).join('')+'</div>':''}<h1>${m>o?'🏆 승리!':m<o?'😢 패배':'🤝 무승부'}</h1><p style="font-size:22px">${TEAMS[S.team[myTeam]][1]}(${escHtml(userName)}) ${m} : ${o} ${TEAMS[S.team[1-myTeam]][1]}(${escHtml(playerNick(1-myTeam))})</p>${mode==='ai'?`<p>AI 난이도: ${LEVELS[level].n}</p>`:''}${achAwardHTML(earned)}<div class="rec" id="rec">${recHTML()}</div><button data-a="share">📤 기록·하이라이트 공유</button><p id="shnote"></p>${mode==='online'&&net&&net.host?'<p id="rankresult" class="dim">랭킹 결과 저장 중…</p>':''}${endButtons()}`);
+  setUI(`${m>o?'<div class="confetti">'+Array.from({length:40},(_,i)=>`<i style="left:${(i*2.5+Math.random()*2).toFixed(1)}%;background:hsl(${i*47%360},90%,60%);animation-duration:${(2.5+Math.random()*2.5).toFixed(1)}s;animation-delay:-${(Math.random()*4).toFixed(1)}s"></i>`).join('')+'</div>':''}<h1>${m>o?'🏆 승리!':m<o?'😢 패배':'🤝 무승부'}</h1><p style="font-size:22px">${TEAMS[S.team[myTeam]][1]}(${escHtml(userName)}) ${m} : ${o} ${TEAMS[S.team[1-myTeam]][1]}(${escHtml(playerNick(1-myTeam))})</p>${mode==='ai'?`<p>AI 난이도: ${LEVELS[level].n}</p>`:''}${achAwardHTML(earned)}${streakHTML()}<div class="rec" id="rec">${recHTML()}</div><button data-a="share">📤 기록·하이라이트 공유</button><p id="shnote"></p>${mode==='online'&&net&&net.host?'<p id="rankresult" class="dim">랭킹 결과 저장 중…</p>':''}${endButtons()}`);
   ov.classList.add('end');if(m>o)ov.classList.add('win');if(mode==='online'&&net&&net.host&&!net.rankSubmitted){net.rankSubmitted=true;dbRecordOnlineMatch()}}
 // 경기 종료 버튼: 같은 팀으로 바로 다시 하기 (친구 대전은 둘 다 눌러야 시작)
 function endButtons(){
@@ -2463,6 +2503,8 @@ ov.addEventListener('click',e=>{
   else if(k==='etab'){if(a.dataset.v)rec.v=a.dataset.v;if(a.dataset.t!=null)rec.t=+a.dataset.t;const r=document.getElementById('rec');if(r)r.innerHTML=recHTML()}
   else if(k==='share')shareResult();
   else if(k==='resume')setUI('');
+  else if(k==='controlJoy'){setControlMode('joystick');openSettings()}
+  else if(k==='controlZone'){setControlMode('zone');openSettings()}
   else if(k==='sound')soundMenu();
   else if(k==='bgm'||k==='sfx'){sound[k]=!sound[k];saveSound();settingsOpen?openSettings():soundMenu()}
   else if(k==='team')chooseTeam(+a.dataset.id);
@@ -2482,7 +2524,7 @@ function loopBody(now){
   const guest=mode==='online'&&net&&!net.host;
   if(S&&(mode==='ai'||mode==='online')){
     if(!guest&&S.ph!=='over'&&!(settingsOpen&&mode==='ai')&&!waiting()&&!(TUT&&TUT.modal)){update(dt);if(TUT)tutUpdate(dt)}
-    if(mode==='online'&&net){sendT+=dt;if(sendT>=.033){sendT=0;net.send(guest?{t:'i',x,y}:{t:'s',s:snapshot()})}}
+    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .033 : .066)){sendT=0;net.send(guest?{t:'i',x,y}:{t:'s',s:snapshot()})}}
     if(S.ph==='over'&&!overShown){if(mode==='online'&&net&&net.host)net.send({t:'s',s:snapshot()});showEnd()}}
   phSync();spdWatch();
   listen();
