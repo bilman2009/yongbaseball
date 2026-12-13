@@ -2337,6 +2337,11 @@ function leave(){chatReset();const n=net;if(n&&n.host&&n.code)ldSend({t:'gone',c
     setTimeout(()=>{try{n.peer.destroy()}catch(e){}},300)}myTeam=0}
 function lost(m){leave();menu(m)}
 // ---- 방 목록: 서버 없이, 먼저 들어온 사람의 브라우저가 목록을 맡음 (같은 버전끼리만) ----
+const PEER_OPTS={config:{iceServers:[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}],
+  iceCandidatePoolSize:4},debug:0};
+const mkPeer=id=>id?new Peer(id,PEER_OPTS):new Peer(PEER_OPTS);
 const HUB='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-hub';
 const LD={peer:null,hub:false,conn:null,ok:false,rooms:new Map(),list:[],retry:0};
 const CODE_RE=/^\d{4}$/;
@@ -2357,7 +2362,7 @@ const ldWanted=()=>mode==='rooms'||!!(net&&!net.spec);
 function ldStart(){
   if(!window.Peer||LD.peer)return;
   clearTimeout(LD.retry);
-  let p;try{p=new Peer(HUB)}catch(e){return}
+  let p;try{p=mkPeer(HUB)}catch(e){return}
   LD.peer=p;
   p.on('open',()=>{if(LD.peer!==p)return;LD.hub=true;LD.ok=true;ldAnnounce();renderRooms()});
   p.on('connection',c=>{c.on('data',d=>ldMsg(c,d));c.on('close',()=>{for(const[k,r]of LD.rooms)if(r.c===c)LD.rooms.delete(k)})});
@@ -2367,7 +2372,7 @@ function ldStart(){
     else if(!LD.hub)ldReset()});
   p.on('disconnected',()=>{if(LD.peer===p&&!p.destroyed)setTimeout(()=>{if(LD.peer===p&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch(e){}},1000)})}
 function ldJoin(){
-  let p;try{p=new Peer()}catch(e){return ldReset()}
+  let p;try{p=mkPeer()}catch(e){return ldReset()}
   LD.peer=p;
   p.on('open',()=>{
     if(LD.peer!==p)return;
@@ -2460,7 +2465,7 @@ function connect(code,host){
   leave();note('연결 중…');
   if(!host)setUI(`<h1>연결 중…</h1><p id="note">0초</p><p id="diag" class="dim">서버에 접속하는 중…</p><p>방장이 게임 화면을 켜 둬야 연결돼요</p><button class="s" data-a="back">취소</button>`);
   const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,   // 같은 버전끼리만 연결
-    peer=new Peer(host?id:undefined);
+    peer=mkPeer(host?id:undefined);
   const n=net={peer,id,conn:null,host,code,key:host?null:genCode()+genCode(),picks:[null,null],myPick:null,opened:false,joined:false,down:false,peerAway:false,last:0,
     send(d){if(this.spec)return;if(this.conn&&this.conn.open)try{this.conn.send(d)}catch(e){}
       if(this.specs&&this.specs.length&&d){
@@ -2495,12 +2500,12 @@ function connect(code,host){
     attach(n,c)});
   peer.on('disconnected',()=>{if(net===n&&!peer.destroyed&&!document.hidden)setTimeout(()=>{if(net===n&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}},1000)});
   // 방을 만든 뒤(코드를 보내러 다른 앱에 간 경우 등)의 통신 오류는 재연결로 처리
-  peer.on('error',e=>{if(!host&&net===n&&!n.joined)diag(e&&e.type==='peer-unavailable'?'방 '+code+'을(를) 못 찾았어요. 방장이 방을 만들어 대기실에 있는지, 같은 버전 파일인지 확인 중…':'오류: '+(e&&e.type||e));if(!host&&e&&e.type==='peer-unavailable')return;if(net===n&&!n.joined&&!(host&&n.opened))lost(host?'방을 만들지 못했어요.':'방에 연결하지 못했어요.')})}
+  peer.on('error',e=>{if(!host&&net===n&&!n.joined)diag(e&&e.type==='peer-unavailable'?'방 '+code+'을(를) 못 찾았어요. 방장이 방을 만들어 대기실에 있는지, 같은 버전 파일인지 확인 중…':'오류: '+(e&&e.type||e));if(!host&&e&&e.type==='peer-unavailable')return;if(net===n&&!n.joined&&!(host&&n.opened))lost(host?(e&&e.type==='unavailable-id'?'이 방 코드가 이미 쓰이고 있어요. 다시 만들어 주세요.':'방을 만들지 못했어요. ('+(e&&e.type||'오류')+')'):'방에 연결하지 못했어요. ('+(e&&e.type||'오류')+')')})}
 function spectate(code){
   if(!window.Peer){note('온라인을 쓸 수 없어요. 인터넷 연결을 확인하고 다시 열어주세요.');return}
   leave();
   setUI(`<h1>관전 연결 중…</h1><p id="note">0초</p><p id="diag" class="dim">서버에 접속하는 중…</p><p>방장이 게임 화면을 켜 둬야 관전할 수 있어요 (최대 30초 동안 계속 시도해요)</p><button class="s" data-a="back">취소</button>`);
-  const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,peer=new Peer();
+  const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,peer=mkPeer();
   const n=net={peer,id,conn:null,host:false,spec:true,code,picks:[null,null],joined:false,down:false,peerAway:false,last:Date.now(),send(){}};
   myTeam=1;const t0=Date.now();
   n.timer=setInterval(()=>{
