@@ -265,7 +265,7 @@ const DOOSAN={
 // SSG 랜더스(5번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우: 주전→교체 순서대로
 const SSG={
   bat:[['박성한','SS','L',68,31,46],['정준재','2B','L',51,30,62],['구자욱','LF','L',80,64,64],['최정','3B','R',62,80,51],['하인즈','RF','R',36,68,62],
-    ['김재환','DH','L',20,53,43],['고명준','1B','R',22,65,50],['조형우','C','R',29,49,55],['최지훈','CF','L',43,42,63],
+    ['김재환','DH','L',20,60,40],['고명준','1B','R',22,65,50],['조형우','C','R',29,49,55],['최지훈','CF','L',43,42,63],
     ['이지영','C','R',44,39,62],['전의산','1B','L',44,40,73],['안상현','2B','R',24,26,70],['김민준','SS','R',33,29,68],['오태곤','LF','R',53,30,67],['한유섬','RF','L',20,32,53]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['김광현',66,88,78,'L'],['이로운',80,62,40,'R'],['김민',74,74,85,'R'],['노경은',70,68,60,'R'],['조병헌',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
@@ -411,7 +411,7 @@ function newFielders(){return HOME_POS.map(p=>({x:p[0],y:p[1]}))}
 function newState(){return{half:0,inn:1,max:inns,score:[0,0],outs:0,balls:0,strikes:0,bases:[0,0,0],
   ph:'ready',t:0,msg:'',mt:0,sel:0,mx:0,bx:0,sw:0,pid:0,pitch:null,ball:null,f:newFielders(),r:[],ctl:0,holder:-1,over:false,lefty:[false,false],pickR:[false,false],hold:false,team:[0,2],lu:[null,null],bi:[0,0],cp:[0,0],used:[[0],[0]],gone:[[],[]],pcnt:[Array(6).fill(0),Array(6).fill(0)],
     line:[[],[0]],hits:[0,0],errs:[0,0],walks:[0,0],
-    stat:[{b:{},p:{},seq:[],ph:[]},{b:{},p:{},seq:[],ph:[]}],resp:[{},{}],hl:[],lead:null,pi:[{},{}],ldm:[1,1]}}   // 기록: 타자·투수별 기록, 주자별 책임 투수, 하이라이트   // 점수판: 회별 득점, H, E, B
+    stat:[{b:{},p:{},seq:[],ph:[]},{b:{},p:{},seq:[],ph:[]}],resp:[{},{}],hl:[],lead:null,pi:[{},{}],ldm:[1,1],l3:[1,1]}}   // 기록: 타자·투수별 기록, 주자별 책임 투수, 하이라이트   // 점수판: 회별 득점, H, E, B
 // 타자 몸이 홈플레이트의 어느 쪽인지: 우타 = 화면 왼쪽(-1), 좌타 = 오른쪽(+1)
 const side=()=>S.lefty[offense()]?1:-1;
 function handStep(){const o=offense();if(isAI(o))return;                       // 좌·우 전환은 양타만, 투구 전에만
@@ -480,6 +480,7 @@ const LEAD_FR=[0,.12,.22];                          // 리드 폭(베이스 사�
 const LEAD_STEAL=.3;                                // 리드 폭 차이가 도루 출발 거리에 반영되는 비율 (크게 하면 도루가 너무 쉬워짐)
 const LEAD_BASE=LEAD_FR[1];                         // 도루 출발 거리(lead)는 보통 리드 기준으로 맞춰져 있음
 const PICK_P=[0,.06,.3];                            // 견제 한 번에 잡힐 확률 (주자가 빠를수록 낮아짐)
+const lsOf=i=>i===2&&S.l3&&S.l3[offense()]===0?0:LEAD_FR[ldLv()];       // 3루 주자는 붙어 있기(0) 또는 리드 선택 가능
 const ldLv=()=>S.steal?Math.max(2,S.ldm[offense()]):S.ldm[offense()];    // 도루 준비 중엔 큰 리드
 const stand=r=>r.dir===0&&r.p<=(r.lp||0)+1e-6;     // 베이스(또는 리드 위치)에 서 있는 주자
 function aiLead(o){                                   // 리드는 자동: 보통 리드, 빠른 주자는 큰 리드를 잡을 때가 있음 (도루 준비 중엔 항상 큰 리드)
@@ -496,7 +497,7 @@ function pickoff(base){
   if(S.ph!=='ready'||!S.bases[base-1])return false;
   S.pkTries=(S.pkTries||0)+1;
   const o=offense(),rid=S.bases[base-1],spd=roster(S.team[o]).bat[batIdx(o,rid-1)].spd;
-  const pp=PICK_P[ldLv()]*clamp(1-(spd-60)*.006,.7,1.3);                       // 리드가 클수록 · 느린 주자일수록 견제사 확률 큼
+  const pp=(base===3&&S.l3&&S.l3[o]===0?0:PICK_P[ldLv()])*clamp(1-(spd-60)*.006,.7,1.3);                       // 리드가 클수록 · 느린 주자일수록 견제사 확률 큼
   const res=Math.random()<pp?'out':S.pkTries>2?'balk':'safe';                    // 세 번째 견제 실패 = 보크
   // 견제 모션: 투수가 몸을 돌려(와인드) 베이스로 던지고, 야수가 베이스를 커버한 뒤 결과가 나옴
   const f=S.f[0],t=basePos(base),d=dist(f.x,f.y,t[0],t[1]);
@@ -539,7 +540,7 @@ function aiIbb(d,o){
   return sc(cur)>=150&&sc(nx)<sc(cur)-15&&Math.random()<.7}
 function aiPickoff(){
   if(S.pkTries>=2)return false;
-  const bs=[1,2,3].filter(b=>S.bases[b-1]);if(!bs.length)return false;
+  const bs=[1,2,3].filter(b=>S.bases[b-1]&&!(b===3&&S.l3&&S.l3[offense()]===0));if(!bs.length)return false;
   const armed=bs.filter(b=>S.steal&&stealers().includes(b));
   if(Math.random()<[0,.04,.3][ldLv()]){pickoff((armed.length?armed:bs)[Math.floor(Math.random()*(armed.length||bs.length))]);return true}
   return false}
@@ -554,8 +555,7 @@ function pitchEnd(kind,m){
   S.ph='play';S.t=0;S.pitch=null;S.dist=null;S.dive=null;S.next=null;S.holder=1;S.ctl=1;S.f=newFielders();
   S.ball={type:'steal',foul:false,x:0,y:-9,z:3,vx:0,vy:0,state:'held',u:0,hr:false,relay:false};
   S.r=[];
-  const ls=LEAD_FR[ldLv()];
-  for(let i=0;i<3;i++)if(S.bases[i]){const go=st.includes(i+1);
+  for(let i=0;i<3;i++)if(S.bases[i]){const go=st.includes(i+1),ls=lsOf(i);
     S.r.push({from:i+1,start:i+1,p:go?lead(i)+(ls-LEAD_BASE)*LEAD_STEAL:ls,lp:ls,dir:go?1:0,forced:false,batter:false,done:false,steal:go,id:S.bases[i]})}
   IN[0].acts.length=0;IN[1].acts.length=0;
   ai.think=isAI(defense())?AI().think:0;ai.idle=0;
@@ -679,9 +679,8 @@ function startPlay(type,ang,D){
   const forced=[true,!!S.bases[0],!!(S.bases[0]&&S.bases[1]),!!(S.bases[0]&&S.bases[1]&&S.bases[2])];
   S.r=[{from:0,start:0,p:0,dir:foulBall?0:1,forced:true,batter:true,done:false,id:S.bi[offense()]+1}];
   IN[offense()].acts.length=0;
-  const ls=LEAD_FR[ldLv()];
   for(let i=0;i<3;i++)if(S.bases[i]){
-    const air=b.state==='air'&&S.outs<2&&!b.hr;
+    const ls=lsOf(i),air=b.state==='air'&&S.outs<2&&!b.hr;
     const go=S.steal&&!foulBall&&stealers().includes(i+1);
     S.r.push({from:i+1,start:i+1,p:go?lead(i)+(ls-LEAD_BASE)*LEAD_STEAL:ls,lp:ls,dir:go||(!foulBall&&!air&&forced[i+1])?1:0,forced:forced[i+1],batter:false,done:false,id:S.bases[i]})}
   S.steal=false
@@ -1062,7 +1061,7 @@ function update(dt){
       for(let k=1;k<=3;k++)if(take(d,'k'+k)){pickoff(k);if(S.ph!=='ready')break}
       if(S.ph==='ready'&&take(d,'ibb')){S.steal=false;takeFirst('고의사구!')}                // 고의사구: 투구 없이 타자를 1루로
       if(S.ph==='ready'&&take(d,'a'))throwPitch()}
-    if(!isAI(o)){S.bx=clamp(S.bx+IN[o].x*19.2*dt,-7,7);S.bz=clamp(S.bz+IN[o].y*16.8*dt,-7,7);take(o,'a');if(take(o,'st'))toggleSteal();{const pb=take(o,'pinch');if(pb)pinchHit(o,pb.i)}}
+    if(!isAI(o)){S.bx=clamp(S.bx+IN[o].x*19.2*dt,-7,7);S.bz=clamp(S.bz+IN[o].y*16.8*dt,-7,7);take(o,'a');if(take(o,'st'))toggleSteal();if(take(o,'l3')&&S.bases[2])(S.l3||(S.l3=[1,1]))[o]=S.l3[o]===0?1:0;{const pb=take(o,'pinch');if(pb)pinchHit(o,pb.i)}}
     S.f[0].x=clamp(S.mx,-3,3)}
   else if(S.ph==='pitch')stepPitch(dt);
   else if(S.ph==='pk')stepPk(dt)
@@ -1151,7 +1150,7 @@ function drawField(){
       if(r.slide){const t=basePos(target(r));slider(x,y,oc,'주',WIDE?11:8,Math.atan2(fy(t[1])-fy(p[1]),fx(t[0])-fx(p[0])))}
       else player(x,y,oc,'주',WIDE?11:8);
       if(offense()===myTeam&&!S.hr&&!(r.forced?false:false)){g.strokeStyle=(r.forced?r.queued:r.dir>0)?'rgba(129,199,132,.9)':'rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();g.arc(x,y,WIDE?17:13,0,7);g.stroke()}}
-  }else S.bases.forEach((v,i)=>{if(v){const a=BASE[i+1],nx=BASE[(i+2)%4],fr=LEAD_FR[ldLv()],x=fx(a[0]+(nx[0]-a[0])*fr)+off,y=fy(a[1]+(nx[1]-a[1])*fr)-off;     // 리드만큼 다음 베이스 쪽으로 떨어져 섬
+  }else S.bases.forEach((v,i)=>{if(v){const a=BASE[i+1],nx=BASE[(i+2)%4],fr=lsOf(i),x=fx(a[0]+(nx[0]-a[0])*fr)+off,y=fy(a[1]+(nx[1]-a[1])*fr)-off;     // 리드만큼 다음 베이스 쪽으로 떨어져 섬
     if(S.steal&&stealers().includes(i+1)){g.strokeStyle='#ff5252';g.lineWidth=3;g.globalAlpha=.6+.4*Math.sin(performance.now()/110);g.beginPath();g.arc(x,y,(WIDE?19:14)+2,0,7);g.stroke();g.globalAlpha=1}
     player(x,y,oc,'주',WIDE?11:8)}});
   if(b&&b.state!=='gone'){
@@ -1373,6 +1372,7 @@ function baseButtons(){
   if(bat)return[{k:'a',l:S.ph!=='play'?'스윙!':goingForward()?'돌아가!':'달려!',x:376,y:680,r:62,c:'#ffca28'},
     ...(S.ph==='play'?[{k:'sl',l:'슬라이딩',s:'E',x:240,y:690,r:44,c:S.r.some(canSlide)?'#ef6c00':'#546e7a'}]:[...(S.ph==='ready'&&benchOf(myTeam).length?[{k:'hsw',l:'대타',s:'B',x:226,y:722,r:30,c:'#6a1b9a'}]:[]),
       ...(S.ph==='ready'&&curBat(myTeam).h==='S'?[{k:'hand',l:S.lefty[myTeam]?'좌타':'우타',s:'H',x:290,y:726,r:26,c:'#1565c0'}]:[]),
+      ...(S.ph==='ready'&&S.bases[2]?[{k:'l3',l:S.l3&&S.l3[myTeam]===0?'3루 붙기':'3루 리드',s:'L',x:226,y:598,r:30,w:0,c:S.l3&&S.l3[myTeam]===0?'#5d4037':'#2e7d32'}]:[]),
       ...(stealers().length&&S.ph==='ready'?[{k:'st',l:S.steal?'취소':'도루',s:'R',x:226,y:660,r:34,c:S.steal?'#d32f2f':'#00897b'}]:[])])];
   if(S.ph==='play')return[
     {k:'b2',l:'2루',s:'2',x:358,y:638,r:33},{k:'b3',l:'3루',s:'3',x:288,y:682,r:33},
@@ -1586,6 +1586,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyP'&&S&&S.ph==='ready'&&defense()===myTeam&&S.used[myTeam].length<roster(S.team[myTeam]).pit.length)pcOpen=!pcOpen;
   {const kk={KeyZ:1,KeyX:2,KeyC:3}[e.code];if(kk&&S&&S.ph==='ready'&&defense()===myTeam)act('k'+kk)}
   if(e.code==='KeyR'&&S&&offense()===myTeam&&S.ph==='ready')act('st');
+  if(e.code==='KeyL'&&S&&offense()===myTeam&&S.ph==='ready')act('l3');
   if((e.code==='KeyE'||e.code==='ShiftLeft'||e.code==='ShiftRight')&&S&&S.ph==='play')act('sl');
   if(e.code==='KeyH'&&S&&offense()===myTeam&&(S.ph==='ready'||S.ph==='dead'))act('hand')});
 document.addEventListener('keyup',e=>keys.delete(e.code));
@@ -1987,7 +1988,7 @@ function menu(msg){
   ov.classList.add('home')}
 function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
-  <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 모든 주자 진루 ↔ 귀루 · 주자를 직접 터치(클릭)하면 그 주자만 진루 ↔ 귀루 (초록 테두리=진루 중)<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
+  <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 모든 주자 진루 ↔ 귀루 · 주자를 직접 터치(클릭)하면 그 주자만 진루 ↔ 귀루 (초록 테두리=진루 중)<br><b>3루 주자</b> 투구 전 L 키(또는 3루 리드 버튼)로 <b>베이스에 붙어 있기 ↔ 리드</b> 선택. 붙어 있으면 견제사가 없고 뜬공 뒤 귀루가 필요 없지만, 땅볼 때 출발이 늦어요<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
   <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·두산·SSG·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
   <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br><b>리드</b>: 1루·2루·3루 주자는 베이스에서 다음 베이스 쪽으로 몇 걸음 떨어져 서요. 리드는 자동으로 잡혀요. 보통은 기본 리드를 잡고, 빠른 주자는 큰 리드를 잡을 때가 있고, 도루 준비 중에는 항상 큰 리드를 잡아요. 리드가 클수록 도루와 진루에 유리하지만 견제사 위험이 커져요. 빠른 주자는 잘 안 잡혀요. 베이스를 떠난 주자는 뜬공이 잡히면 되돌아가야 하고, 리드 중에 태그되면 아웃이에요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
@@ -2566,7 +2567,16 @@ function onData(d){
   else if(d.t==='s'){
     if(mode!=='online'){mode='online';overShown=false;setUI('')}
     if(overShown&&d.s.ph!=='over'){overShown=false;if(net)net.myAgain=net.peerAgain=false;setUI('')}   // 다시 하기로 새 경기 시작
-    S=d.s;aimFromSnap()}}
+    const old=S,ns=d.s;
+    if(d.slim&&old){ns.stat=old.stat;ns.hl=old.hl;ns.resp=old.resp;ns.pi=old.pi}       // 가벼운 전송: 기록류는 마지막 전체본 유지
+    if(old&&old.ph==='play'&&ns.ph==='play'&&Array.isArray(old.f)&&Array.isArray(ns.f)&&old.f.length===ns.f.length){   // 손님 화면 부드럽게: 받은 위치로 바로 옮기지 않고 따라가게 함
+      ns._tf=ns.f.map(f=>({x:f.x,y:f.y}));ns.f=ns.f.map((f,i)=>Object.assign({},f,{x:old.f[i].x,y:old.f[i].y}));
+      if(old.ball&&ns.ball&&old.ball.state===ns.ball.state&&ns.ball.state!=='gone'){ns._tb={x:ns.ball.x,y:ns.ball.y,z:ns.ball.z};ns.ball=Object.assign({},ns.ball,{x:old.ball.x,y:old.ball.y,z:old.ball.z})}}
+    S=ns;aimFromSnap()}}
+function guestSmooth(dt){
+  if(!S||!S._tf)return;const k=1-Math.exp(-dt*22);
+  S.f.forEach((f,i)=>{const t=S._tf[i];if(!t)return;if(Math.abs(t.x-f.x)+Math.abs(t.y-f.y)>60){f.x=t.x;f.y=t.y}else{f.x+=(t.x-f.x)*k;f.y+=(t.y-f.y)*k}});
+  if(S._tb&&S.ball){const b=S.ball,t=S._tb;if(Math.abs(t.x-b.x)+Math.abs(t.y-b.y)>120){b.x=t.x;b.y=t.y;b.z=t.z}else{b.x+=(t.x-b.x)*k;b.y+=(t.y-b.y)*k;b.z+=(t.z-b.z)*k}}}
 function snapshot(){const s=Object.assign({},S);if(s.pitch)s.pitch=Object.assign({},s.pitch,{hist:[]});return s}
 
 gear.addEventListener('click',()=>{gear.blur();openSettings()});
@@ -2630,7 +2640,11 @@ function loopBody(now){
   const guest=mode==='online'&&net&&!net.host;
   if(S&&(mode==='ai'||mode==='online')){
     if(!guest&&S.ph!=='over'&&!(settingsOpen&&mode==='ai')&&!waiting()&&!(TUT&&TUT.modal)){update(dt);if(TUT)tutUpdate(dt)}
-    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .033 : .066)){sendT=0;net.send(guest?{t:'i',x,y}:{t:'s',s:snapshot()})}}
+    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .033 : .045)){sendT=0;
+      if(guest)net.send({t:'i',x,y});
+      else{const nowT=performance.now(),full=S.ph==='over'||S.ph!==net.lastPh||nowT-(net.fullT||0)>1500;net.lastPh=S.ph;
+        if(full){net.fullT=nowT;net.send({t:'s',s:snapshot()})}else net.send({t:'s',s:slimSnap(snapshot()),slim:1})}}
+    if(guest)guestSmooth(dt)}
     if(S.ph==='over'&&!overShown){if(mode==='online'&&net&&net.host)net.send({t:'s',s:snapshot()});showEnd()}}
   phSync();spdWatch();
   listen();
