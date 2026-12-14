@@ -168,14 +168,14 @@ const HANG=.8;                                     // 뜬공이 떠 있는 시�
 const RELAY=1.1;                                   // 병살 연결 송구 속도 배율
 const TAG=10,TAG_SLIDE=8;                          // 태그 거리 (슬라이딩 주자는 좁음)
 const CATCH=.8;                                    // 야수 포구 범위 배율
-const INF_CATCH=1.14,INF_IDX=[0,2,3,4,5];           // 내야수(투수·1루·2루·3루·유격수)는 포구 범위가 14% 더 넓음
+const INF_CATCH=1.14*1.07,INF_IDX=[0,2,3,4,5];           // 내야수(투수·1루·2루·3루·유격수)는 포구 범위가 14% 더 넓음 (여기에 다시 7% 증가)
 const cmI=i=>CATCH*(INF_IDX.includes(i)?INF_CATCH:1),cmF=f=>cmI(S.f.indexOf(f));
 const PWK=.0032;                                    // 파워 차이가 비거리·홈런 확률에 주는 영향 (이전 .004의 80%)
 const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
-const fsp=f=>FSPD*(S.f.indexOf(f)>=6?.9:1);   // 외야수(좌·중·우)는 이동속도 10% 감소
-const throwSpd=i=>THROW*(i===1?1.03:1);
+const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*(i>=6?.94:INF_IDX.includes(i)?.9:1)};   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
+const throwSpd=i=>THROW*(i===1?1.03:i===5?1.07:i===4?1.1:1);   // 포수 +3% · 유격수 +7% · 3루수 +10%
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
