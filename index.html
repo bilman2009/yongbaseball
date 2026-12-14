@@ -141,7 +141,7 @@ const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 �
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
-const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
+const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
      // ZONE: 스트라이크 존 반폭 · ZH: 존 반높이(칸, 1칸≈6.5cm) · BODYX/BODYR: 타자 몸의 가로 위치와 반폭(몸에 맞는 공)
 const TIMING=.125*1.05;                          // 스윙 타이밍 허용 폭(초)
 // 슬라이딩: 야수는 .3초 몸을 날리고(포구 범위↑) .45초 일어남 / 주자는 베이스 근처에서 빨라지고 태그를 덜 당함
@@ -352,7 +352,7 @@ const FATK=.5;                                       // 지치기 시작하는 �
 function fat(t){if(!S||!S.pcnt||S.hr)return 0;const p=curPit(t),n=S.pcnt[t][S.cp[t]]||0,k=fatK();return Math.max(0,Math.min(1,(n-(20+p.sta*.5)*k*FATK)/(15*k)))}   // 0 싱싱 ~ 1 지침
 function nextBat(){const o=offense();S.bi[o]=(S.bi[o]+1)%9;S.pickR[o]=false;S.plog=[]}
 const batLeft=t=>{const h=curBat(t).h;return h==='L'||(h==='S'&&!S.pickR[t])};
-const spdMul=r=>r.id?1+(batterAt(offense(),r.id-1).spd-60)*.0025:1;
+const spdMul=r=>r.id?1+(batterAt(offense(),r.id-1).spd-60)*.0045:1;
 
 // ---- 대타: 타석 전에 벤치 선수로 교체 (한 번 빠진 선수는 못 돌아옴) ----
 const benchOf=t=>S&&S.hr?[]:(()=>{const o=S.lu[t].order,g=S.gone[t];return[...Array(15).keys()].filter(i=>!o.includes(i)&&!g.includes(i))})();
@@ -746,16 +746,20 @@ function covers(){
   return res}
 function moveTo(f,x,y,spd,dt){const d=dist(f.x,f.y,x,y);if(d<.01)return;const s=Math.min(d,spd*dt);f.x+=(x-f.x)/d*s;f.y+=(y-f.y)/d*s}
 
+const CATCH_DELAY_IN=.3,CATCH_DELAY_OUT=.7;          // 공을 잡은 뒤 송구하기까지 걸리는 시간 (내야수 / 외야수)
 function throwTo(base){
   const b=S.ball,h=S.holder;if(h<0)return;
+  if(S.hd!=null&&S.t<S.hd&&S.hd-S.t<1){S.dq=base;return}
+  S.dq=null;
   const t=basePos(base),f=S.f[h],d=dist(f.x,f.y,t[0],t[1]);
   if(d<7)return;
   b.state='throw';b.sx=f.x;b.sy=f.y;b.base=base%4;b.u=0;
   const relay=b.relay&&S.outs>S.play.outsBefore;      // 송구를 받아 아웃을 잡은 뒤의 연결 송구
   const stealThrow=S.play&&S.play.steal&&h===1?STEAL_THROW:1;      // 포수의 도루 저지 송구
   b.dur=Math.max(.15,d/(throwSpd(h)*(relay?RELAY:1)*stealThrow));b.by=h;S.holder=-1}
-function hold(i){
-  const b=S.ball;b.relay=false;b.state='held';b.vx=b.vy=0;S.holder=i;S.ctl=i;ai.think=isAI(defense())?AI().think:0}
+function hold(i,relay){
+  const b=S.ball;b.relay=false;
+  S.hd=(relay||(S.play&&S.play.steal&&i===1))?null:S.t+(i>=6?CATCH_DELAY_OUT:CATCH_DELAY_IN);S.dq=null;b.state='held';b.vx=b.vy=0;S.holder=i;S.ctl=i;ai.think=isAI(defense())?AI().think:0}
 
 function ballEta(base){    // 수비가 공을 그 베이스에 가져오는 데 걸리는 예상 시간
   const b=S.ball,t=basePos(base);
@@ -871,6 +875,7 @@ function dive(ix,iy){
 const diving=i=>!!(S.dive&&S.dive.i===i&&S.dive.t<DIVE_T);
 function stepPlay(dt){
   const b=S.ball,d=defense(),P=S.play;S.t+=dt;
+  if(S.dq!=null&&S.holder>=0&&(S.hd==null||S.t>=S.hd)){const q=S.dq;S.dq=null;throwTo(q)}
   // ---- 공 ----
   if(b.state==='air'){
     b.u+=dt/b.dur;const u=Math.min(1,b.u);b.x=b.lx*u;b.y=b.ly*u;b.z=4*b.peak*u*(1-u)+3*(1-u);
@@ -898,7 +903,7 @@ function stepPlay(dt){
           const dx=t[0]-b.sx,dy=t[1]-b.sy,m=Math.hypot(dx,dy)||1;
           b.state='roll';b.x=t[0];b.y=t[1];b.z=0;b.vx=dx/m*30;b.vy=dy/m*30;b.loose=S.t+.7;
           S.holder=-1;S.ctl=who;reselect();
-        }else{hold(who);b.relay=true;
+        }else{hold(who,true);b.relay=true;
           if(isAI(d))ai.think=Math.min(ai.think,AI().think*.3);
           checkOuts()}}                                  // 바로 이어 던져도 이 베이스의 아웃은 먼저 판정
       else{b.state='roll';b.vx=(t[0]-b.sx)/b.dur*.2;b.vy=(t[1]-b.sy)/b.dur*.2}}}
