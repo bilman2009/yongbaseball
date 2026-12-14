@@ -247,7 +247,7 @@ const SAMSUNG={
     ['강민호','C','R',58,55,42],['김영웅','3B','L',36,68,63],['이재현','SS','R',49,52,73],['류지혁','2B','L',53,32,68],
     ['윤정빈','RF','L',22,65,52],['전병우','3B','R',29,49,57],['김헌곤','LF','R',44,39,63],['김도환','C','R',20,32,55],['양도근','SS','R',24,26,72],['김현준','CF','L',33,29,70]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
-  pit:[['원태인',73,77,72,'R'],['배찬승',72,74,78,'L'],['양창섭',70,64,66,'R'],['이승민',66,62,60,'L'],['김재윤',80,68,40,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
+  pit:[['원태인',73,77,72,'R'],['배찬승',93,74,78,'L'],['양창섭',70,64,66,'R'],['이승민',66,62,60,'L'],['김재윤',80,68,68,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 한화 이글스(8번 팀). 좌우 'S' = 양타. 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름
 const HANWHA={
   bat:[['이도윤','2B','L',71,25,73],['페라자','RF','S',51,52,49],['문현빈','LF','L',59,44,53],['강백호','DH','L',47,64,40],['노시환','3B','R',42,59,44],
@@ -289,7 +289,7 @@ const KTWIZ={
     ['김상수','2B','R',56,28,42],['장성우','DH','R',36,68,44],['권동진','SS','L',33,25,75],['한승택','C','R',22,30,52],
     ['조대현','C','R',20,32,52],['오윤석','2B','R',44,65,55],['류현인','3B','L',67,40,63],['장준원','SS','L',29,49,57],['장진혁','CF','L',24,39,90],['김민혁','LF','L',53,52,72]]
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
-  pit:[['고영표',82,85,79,'R'],['소형준',72,74,78,'R'],['오원석',70,64,66,'L'],['손동현',74,62,60,'R'],['박영현',80,68,40,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
+  pit:[['고영표',82,85,79,'R'],['소형준',72,74,78,'R'],['오원석',70,64,66,'L'],['손동현',74,62,60,'R'],['박영현',80,68,68,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 롯데 자이언츠(6번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 4명
 const LOTTE={
   bat:[['황성빈','CF','L',56,26,90],['고승민','2B','L',50,48,44],['레이예스','LF','S',78,66,61],['한동희','1B','R',56,62,52],['윤동희','RF','R',67,55,73],
@@ -298,7 +298,23 @@ const LOTTE={
     .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
   pit:[['박세웅',75,62,69,'R','R'],['나균안',75,75,75,'R','L'],['김진욱',75,66,71,'L','L'],['정철원',82,68,62,'R','R'],['김원중',84,72,58,'R','R']]
     .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
-const REAL={0:SAMSUNG,1:KTWIZ,2:KIATIGERS,4:DOOSAN,5:SSG,6:LOTTE,8:HANWHA,9:KIWOOM};                   // 실제 선수 이름을 쓰는 팀
+// NC 다이노스(7번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 5명(불펜 4 + 마무리). 능력치는 임의로 정한 값
+const NC={
+  bat:[['박민우','2B','L',72,28,70],['김주원','SS','S',62,45,80],['박건우','RF','R',70,48,55],['신재인','1B','R',48,55,50],['권희동','LF','R',55,50,45],
+    ['김휘집','3B','R',52,55,55],['서호철','DH','R',60,45,50],['김형준','C','R',50,62,42],['천재환','CF','R',48,40,66],
+    ['안중열','C','R',38,30,45],['도태훈','2B','L',40,25,58],['한재환','3B','R',36,38,52],['김한별','SS','R',30,22,65],['한석현','LF','L',44,28,72],['박한결','RF','R',34,36,58]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  pit:[['구창모',76,78,78,'L','L'],['김영규',74,66,48,'L','L'],['김진호',72,64,55,'R','R'],['배재환',78,60,45,'R','R'],['임정호',70,68,40,'L','L'],['류진욱',82,70,48,'R','R']]
+    .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
+// LG 트윈스(3번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 5명(불펜 4 + 마무리). 능력치는 임의로 정한 값
+const LG={
+  bat:[['박해민','CF','L',70,25,80],['신민재','2B','L',68,22,80],['오스틴','1B','R',66,78,45],['문보경','3B','L',62,66,50],['문정빈','DH','R',50,40,50],
+    ['박동원','C','R',55,62,35],['이재원','LF','R',45,45,50],['오지환','SS','L',55,60,60],['송찬의','RF','R',45,55,55],
+    ['이주헌','C','R',45,30,45],['구본혁','SS','R',40,22,65],['천성호','2B','L',52,25,60],['문성주','LF','L',62,24,55],['최원영','RF','R',38,38,70],['후보 선수','3B','R',35,30,55]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  pit:[['임찬규',74,76,78,'R','R'],['장현식',80,62,45,'R','R'],['고우석',84,62,40,'R','R'],['손주영',76,68,55,'L','L'],['김진성',70,66,40,'R','R'],['유영찬',82,68,57,'R','R']]
+    .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
+const REAL={0:SAMSUNG,1:KTWIZ,2:KIATIGERS,3:LG,4:DOOSAN,5:SSG,6:LOTTE,7:NC,8:HANWHA,9:KIWOOM};                   // 실제 선수 이름을 쓰는 팀
 const HAND={L:'좌',R:'우',S:'양'};
 const ROS={};
 function roster(id){
@@ -328,7 +344,7 @@ function roster(id){
   const pit=nm.slice(15).map((n,i)=>({n,vel:pb[0][i],ctl:pb[1][i],sta:pb[2][i],h:R()<.28?'L':'R'})).sort((x,y)=>(y.vel+y.ctl+y.sta)-(x.vel+x.ctl+x.sta));
   return ROS[id]={bat,pit}}
 const NEUT={n:'',h:'R',con:60,pow:60,spd:60},NEUTP={n:'',vel:60,ctl:60,sta:60,h:'R'};
-function validLU(v){return!!v&&Array.isArray(v.order)&&v.order.length===9&&new Set(v.order).size===9&&v.order.every(i=>Number.isInteger(i)&&i>=0&&i<15)&&Number.isInteger(v.sp)&&v.sp>=0&&v.sp<5}
+function validLU(v){return!!v&&Array.isArray(v.order)&&v.order.length===9&&new Set(v.order).size===9&&v.order.every(i=>Number.isInteger(i)&&i>=0&&i<15)&&Number.isInteger(v.sp)&&v.sp>=0&&v.sp<6}
 function autoLU(id){
   if(REAL[id])return{order:[0,1,2,3,4,5,6,7,8],sp:0};   // 실제 명단 팀: 주전 순서 그대로, 첫 번째 투수가 선발
   const r=roster(id),ov=b=>b.con+b.pow+b.spd*.6;
@@ -348,8 +364,12 @@ const curBat=t=>batterAt(t,S&&S.bi?S.bi[t]:0);
 const curPit=t=>(S&&S.lu&&S.cp&&roster(S.team[t]).pit[S.cp[t]])||NEUTP;
 // 체력: 투구수가 (20+체력×0.5)구를 넘으면 지치기 시작해 15구 뒤에 최대. 이 기준은 3이닝 경기 기준이고 경기 이닝 수에 비례해서 늘어남 (9이닝이면 3배)
 const fatK=()=>S&&S.max?S.max/3:1;
+const FAT_MIN=10;                                   // 지치기 시작하는 투구수의 최소값 (9이닝 기준)
+const FAT_SP=60,FAT_RP=15,FAT_SP_STA=78,FAT_CL=30,FAT_CL_STA=55,   // 마무리(투수 명단의 마지막)는 30구 · 평균 체력 55 기준
+  FAT_RP_STA=58,FAT_SLOPE=.75;   // 평균 체력(선발 78 · 불펜 58)인 투수가 선발 60구 · 불펜 15구에서 지치기 시작. 체력이 1 높을수록 .75구(9이닝 기준) 늦게 지침
+//                      // 지치기 시작하는 투구수 (9이닝 기준): 선발 60구 · 그 외 투수 15구 (이닝 수에 비례). 체력 능력치와는 무관
 const FATK=.5;                                       // 지치기 시작하는 투구수 배율 (1이면 (20+체력×0.5)구, .5면 그 절반)
-function fat(t){if(!S||!S.pcnt||S.hr)return 0;const p=curPit(t),n=S.pcnt[t][S.cp[t]]||0,k=fatK();return Math.max(0,Math.min(1,(n-(20+p.sta*.5)*k*FATK)/(15*k)))}   // 0 싱싱 ~ 1 지침
+function fat(t){if(!S||!S.pcnt||S.hr)return 0;const p=curPit(t),n=S.pcnt[t][S.cp[t]]||0,k=fatK(),isSP=!!(S.lu&&S.lu[t]&&S.cp[t]===S.lu[t].sp),isCL=!isSP&&S.team&&S.cp[t]===roster(S.team[t]).pit.length-1,st=Math.max(FAT_MIN,(isSP?FAT_SP+(p.sta-FAT_SP_STA)*FAT_SLOPE:isCL?FAT_CL+(p.sta-FAT_CL_STA)*FAT_SLOPE:FAT_RP+(p.sta-FAT_RP_STA)*FAT_SLOPE))*(S.max||9)/9;return Math.max(0,Math.min(1,(n-st)/(15*k)))}   // 0 싱싱 ~ 1 지침
 function nextBat(){const o=offense();S.bi[o]=(S.bi[o]+1)%9;S.pickR[o]=false;S.plog=[]}
 const batLeft=t=>{const h=curBat(t).h;return h==='L'||(h==='S'&&!S.pickR[t])};
 const spdMul=r=>r.id?1+(batterAt(offense(),r.id-1).spd-60)*.0045:1;
@@ -545,6 +565,22 @@ function aiPickoff(){
   if(Math.random()<[0,.04,.3][ldLv()]){pickoff((armed.length?armed:bs)[Math.floor(Math.random()*(armed.length||bs.length))]);return true}
   return false}
 // 투구가 타자와 상관없이 끝났을 때(스트라이크·헛스윙·볼): 도루 중이면 포수가 던지는 도루 플레이로 이어감
+// 폭투: 존에서 멀리 벗어난 공일수록 포수가 놓칠 확률이 커짐 (존 밖 WP_FAR칸 이상이면 최대 WP_MAX)
+const WP_MAX=.2,WP_FAR=6;
+function wpProb(x,z){const d=Math.hypot(Math.max(Math.abs(x)-ZONE,0),Math.max(Math.abs(z)-ZH,0));return WP_MAX*clamp(d/WP_FAR,0,1)}
+function wildPitch(){
+  S.balls++;
+  S.ph='play';S.t=0;S.pitch=null;S.dist=null;S.dive=null;S.next=null;S.holder=-1;S.f=newFielders();
+  const sx=rand(-1,1);
+  S.ball={type:'wp',foul:false,x:0,y:-3,z:1,vx:sx*28,vy:-rand(62,82),state:'roll',u:0,hr:false,relay:false,loose:0};   // 포수 뒤로 빠져 굴러감
+  S.ctl=pickFielder();
+  S.r=[];
+  for(let i=0;i<3;i++)if(S.bases[i]){const ls=lsOf(i);
+    S.r.push({from:i+1,start:i+1,p:ls,lp:ls,dir:0,forced:false,batter:false,done:false,steal:false,id:S.bases[i]})}
+  IN[0].acts.length=0;IN[1].acts.length=0;
+  ai.think=0;ai.idle=0;
+  S.play={held:0,outsBefore:S.outs,runs:0,endT:0,fouled:false,wp:true,sc:[],sb:S.score.slice()};
+  S.hitType=null;say('폭투! 공이 뒤로 빠졌다!',1.6)}
 function pitchEnd(kind,m){
   if(S.hr)return derbyPitchEnd();
   const st=S.steal?stealers():[];
@@ -639,6 +675,7 @@ function stepPitch(dt){
   if(p.y<=0){p.over+=dt;if(p.over>=lag){
     if(p.swung)pitchEnd('strike','헛스윙!');
     else if(inZone(p.px,p.pz))pitchEnd('strike','스트라이크!');
+    else if(!S.hr&&!S.steal&&!TUT&&S.balls<3&&S.bases.some(Boolean)&&Math.random()<wpProb(p.px,p.pz))wildPitch();
     else pitchEnd('ball','볼')}}}
 // 구속 표시: 내가 투수면 던지는 순간 · 내가 타자면 스윙했거나 공이 지나간(포구된) 뒤에
 let spd=null,spdId=-1;                  // 이 기기에서 이미 보여준 투구 번호 (온라인에서 상대 기기 값과 섞이지 않게 pitch 객체에 저장하지 않음)
@@ -1002,11 +1039,14 @@ function stepPlay(dt){
   if(S.t>30)endPlay()}
 function endPlay(){
   const P=S.play,o=offense(),d=defense();
-  if(P.steal){
+  if(P.steal||P.wp){
     const bases=[0,0,0];
     for(const r of S.r)if(!r.done){let at=clamp(r.from,1,3);while(at>1&&bases[at-1])at--;bases[at-1]=r.id||1}
     S.bases=bases;
-    const out=S.outs>P.outsBefore,adv=S.r.some(r=>!r.done&&r.steal&&r.from>r.start);
+    const out=S.outs>P.outsBefore,adv=S.r.some(r=>!r.done&&(P.wp?true:r.steal)&&r.from>r.start);
+    if(P.wp){const n=commitPlay(false);if(n)hlAdd('폭투로 득점 · '+n+'점',runTag(P.sb),'run');
+      let m=out?'폭투 · 주자 아웃':adv?'폭투! 주자 진루':'폭투! 주자 그대로';if(P.runs)m+=' +'+P.runs+'점';
+      dead(m,1.5);S.ball=null;afterCount();return}
     for(const r of S.r)if(!r.done&&r.steal&&r.from>r.start){bStat(o,batIdx(o,r.id-1)).sb+=r.from-r.start;hlAdd(bName(o,r.id-1)+' 도루 성공','','sb')}
     const n=commitPlay(false);if(n)hlAdd('도루 중 득점 · '+n+'점',runTag(P.sb),'run');
     let m=(P.k?'삼진 아웃! · ':'')+(out&&!adv?'도루 실패! 아웃':out?'도루 · 아웃':adv?'도루 성공!':'도루 취소');
@@ -1387,7 +1427,7 @@ function baseButtons(){
 
 // 투수 교체 창 (수비 중, 투구 전)
 let pcOpen=false;
-const PCP=()=>({x:40,y:Math.max(10,H/2-200),w:400,h:400});
+const PCP=()=>({x:40,y:Math.max(10,H/2-215),w:400,h:430});
 function drawPcPanel(){
   if(pcOpen&&(!S||S.ph!=='ready'||defense()!==myTeam))pcOpen=false;
   if(!pcOpen)return;
@@ -1989,7 +2029,7 @@ function menu(msg){
 function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
   <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 모든 주자 진루 ↔ 귀루 · 주자를 직접 터치(클릭)하면 그 주자만 진루 ↔ 귀루 (초록 테두리=진루 중)<br><b>3루 주자</b> 투구 전 L 키(또는 3루 리드 버튼)로 <b>베이스에 붙어 있기 ↔ 리드</b> 선택. 붙어 있으면 견제사가 없고 뜬공 뒤 귀루가 필요 없지만, 땅볼 때 출발이 늦어요<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
-  <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·두산·SSG·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
+  <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·LG·두산·SSG·롯데·NC·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루<br><b>폭투</b> 주자가 있을 때 존에서 멀리 벗어난 볼은 포수가 놓칠 수 있어요. 벗어난 정도에 따라 확률이 커지고 최대 20%예요. 폭투가 나면 공이 포수 뒤로 빠지고 굴러가요. 포수(수비)가 공을 주워 오는 동안 주자는 직접(또는 AI가) 진루할지 정해요 (볼카운트는 볼 +1)
   <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br><b>리드</b>: 1루·2루·3루 주자는 베이스에서 다음 베이스 쪽으로 몇 걸음 떨어져 서요. 리드는 자동으로 잡혀요. 보통은 기본 리드를 잡고, 빠른 주자는 큰 리드를 잡을 때가 있고, 도루 준비 중에는 항상 큰 리드를 잡아요. 리드가 클수록 도루와 진루에 유리하지만 견제사 위험이 커져요. 빠른 주자는 잘 안 잡혀요. 베이스를 떠난 주자는 뜬공이 잡히면 되돌아가야 하고, 리드 중에 태그되면 아웃이에요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
 function pickLevel(){
