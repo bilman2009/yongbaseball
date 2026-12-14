@@ -141,7 +141,7 @@ const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 �
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
-const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
+const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9*1.15,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
      // ZONE: 스트라이크 존 반폭 · ZH: 존 반높이(칸, 1칸≈6.5cm) · BODYX/BODYR: 타자 몸의 가로 위치와 반폭(몸에 맞는 공)
 const TIMING=.125*1.05;                          // 스윙 타이밍 허용 폭(초)
 // 슬라이딩: 야수는 .3초 몸을 날리고(포구 범위↑) .45초 일어남 / 주자는 베이스 근처에서 빨라지고 태그를 덜 당함
@@ -174,11 +174,12 @@ const PWK=.0032;                                    // 파워 차이가 비거�
 const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
+const fsp=f=>FSPD*(S.f.indexOf(f)>=6?.9:1);   // 외야수(좌·중·우)는 이동속도 10% 감소
 const throwSpd=i=>THROW*(i===1?1.03:1);
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
-const HOME_POS=[[0,MOUND*IF],[0,-9],[68*IF,80*IF],[34*IF,128*IF],[-68*IF,80*IF],[-34*IF,128*IF],[-125,185],[0,220],[125,185]];
+const HOME_POS=[[0,MOUND*IF],[0,-9],[68*IF,80*IF],[34*IF,128*IF],[-68*IF,80*IF],[-34*IF,128*IF],[-125,197],[0,232],[125,197]];
 // bx: 옆으로 휘는 크기 · sh: 휘는 모양(1 중간에 크게 휘었다 돌아옴, 2 막판에 꺾임) · zp: 높이 변화 지수(클수록 막판에 떨어짐) · bz: 처음에 떠오르는 크기
 const PITCH=[{n:'직구',T:.992,bx:0,sh:1,zp:1,bz:0},{n:'커브',T:1.25,bx:4.5,sh:1,zp:2.4,bz:2.5},{n:'체인지업',T:1.243,bx:1.15,sh:2,zp:2.35,bz:0},{n:'투심',T:1.013,bx:1.55,sh:2,zp:1.25,bz:0},{n:'슬라이더',T:1.035,bx:0,sh:1,zp:1.25,bz:.35}];
 
@@ -739,17 +740,17 @@ function lineCatch(f,react=0){
   const b=S.ball,from=Math.max(b.u,.13);
   for(let u=from;u<=1;u+=.02){
     const x=b.lx*u,y=b.ly*u,z=4*b.peak*u*(1-u)+3*(1-u);
-    if(z<LZ&&inField(x,y)&&dist(f.x,f.y,x,y)<=FSPD*Math.max(0,(u-b.u)*b.dur-react)+LR*cmF(f))return[x,y]}
+    if(z<LZ&&inField(x,y)&&dist(f.x,f.y,x,y)<=fsp(f)*Math.max(0,(u-b.u)*b.dur-react)+LR*cmF(f))return[x,y]}
   return null}
 // 굴러가는 공을 가장 빨리 만나는 지점과 걸리는 시간
 function chase(f,react=0){
   const b=S.ball,p={x:b.x,y:b.y};let vx=b.vx,vy=b.vy,t=0;
   for(;t<6;t+=.05){
-    if(dist(f.x,f.y,p.x,p.y)<=FSPD*Math.max(0,t-react)+7*cmF(f))return[p.x,p.y,t];
+    if(dist(f.x,f.y,p.x,p.y)<=fsp(f)*Math.max(0,t-react)+7*cmF(f))return[p.x,p.y,t];
     const v=Math.hypot(vx,vy),nv=Math.max(0,v-ROLL*.05);if(v>0){vx*=nv/v;vy*=nv/v}
     p.x+=vx*.05;p.y+=vy*.05;
     if(!b.foul&&clampField(p,3)){vx*=-.3;vy*=-.3}}
-  return[p.x,p.y,t+dist(f.x,f.y,p.x,p.y)/FSPD]}
+  return[p.x,p.y,t+dist(f.x,f.y,p.x,p.y)/fsp(f)]}
 // 공을 잡으러 갈 지점
 function intercept(i){
   const b=S.ball,f=S.f[i];
@@ -762,7 +763,7 @@ function fielderCost(i){
     const c=b.type==='line'&&!b.pass&&lineCatch(f,REACT);
     if(c)return dist(f.x,f.y,c[0],c[1])-1000;          // 도중에 잡을 수 있으면 최우선
     const p=landing();return dist(f.x,f.y,p[0],p[1])}  // 아니면 낙하지점에 가장 가까운 야수
-  return chase(f,REACT)[2]*FSPD}
+  return chase(f,REACT)[2]*fsp(f)}
 function pickFielder(){
   let bi=0,bs=1e9;
   for(let i=0;i<9;i++){const s=fielderCost(i);if(s<bs){bs=s;bi=i}}
@@ -805,7 +806,7 @@ function ballEta(base){    // 수비가 공을 그 베이스에 가져오는 데
   let bx=b.x,by=b.y,wait=0;
   if(b.state==='air'){bx=b.lx;by=b.ly;wait=(1-b.u)*b.dur}
   let near=1e9;for(const f of S.f)near=Math.min(near,dist(f.x,f.y,bx,by));
-  return Math.max(wait,near/FSPD)+dist(bx,by,t[0],t[1])/THROW+.45}
+  return Math.max(wait,Math.min(...S.f.map(f=>dist(f.x,f.y,bx,by)/fsp(f))))+dist(bx,by,t[0],t[1])/THROW+.45}
 
 // 주자: dir 1=다음 베이스로, -1=돌아가는 중, 0=정지
 const live=()=>S.r.filter(r=>!r.done).sort((a,b)=>(b.from+b.p)-(a.from+a.p));
@@ -961,16 +962,16 @@ function stepPlay(dt){
     for(let i=0;i<9;i++){
       const f=S.f[i];
       if(S.dive&&S.dive.i===i){            // 슬라이딩 중 · 일어나는 중
-        if(S.dive.t<DIVE_T){f.x+=S.dive.ux*FSPD*2*dt;f.y+=S.dive.uy*FSPD*2*dt}
+        if(S.dive.t<DIVE_T){f.x+=S.dive.ux*fsp(f)*2*dt;f.y+=S.dive.uy*fsp(f)*2*dt}
         continue}
       if(i===S.ctl){
-        if(human&&(inx||iny)){const m=Math.max(1,Math.hypot(inx,iny));f.x+=inx/m*FSPD*dt;f.y+=iny/m*FSPD*dt}
-        else if(S.holder!==i&&b.state!=='throw'&&(!human||ai.idle>3.5)){const p=intercept(i);moveTo(f,p[0],p[1],FSPD*(human?.7:AI().field),dt)}
+        if(human&&(inx||iny)){const m=Math.max(1,Math.hypot(inx,iny));f.x+=inx/m*fsp(f)*dt;f.y+=iny/m*fsp(f)*dt}
+        else if(S.holder!==i&&b.state!=='throw'&&(!human||ai.idle>3.5)){const p=intercept(i);moveTo(f,p[0],p[1],fsp(f)*(human?.7:AI().field),dt)}
         continue}
       if(i===S.holder)continue;
       const base=cv_.indexOf(i);
-      if(base>=0){const t=basePos(base);moveTo(f,t[0],t[1],FSPD,dt)}
-      else if(i>=6){const tx=b.state==='air'?b.lx:b.x,ty=b.state==='air'?b.ly:b.y;if(dist(f.x,f.y,tx,ty)>28)moveTo(f,tx,ty,FSPD*.55,dt)}}
+      if(base>=0){const t=basePos(base);moveTo(f,t[0],t[1],fsp(f),dt)}
+      else if(i>=6){const tx=b.state==='air'?b.lx:b.x,ty=b.state==='air'?b.ly:b.y;if(dist(f.x,f.y,tx,ty)>28)moveTo(f,tx,ty,fsp(f)*.55,dt)}}
     for(const f of S.f)clampField(f,4);            // 야수는 관중석에 못 들어감
     // 포구
     if(b.state==='air'&&b.u>.12&&b.z<(b.type==='line'?LZ:13)&&inField(b.x,b.y)&&!b.pass){
@@ -1026,7 +1027,7 @@ function stepPlay(dt){
         const f=S.f[S.holder];
         const can=run.find(r=>{const t=basePos(target(r));return dist(f.x,f.y,t[0],t[1])/THROW+.1<(r.dir>0?1-r.p:r.p)*BL/RUNSPD})||run[0];
         const base=target(can)%4,t=basePos(base),dd=dist(f.x,f.y,t[0],t[1]);
-        if(dd<30)moveTo(f,t[0],t[1],FSPD*AI().field,dt);else{throwTo(base);ai.think=AI().think}}}}
+        if(dd<30)moveTo(f,t[0],t[1],fsp(f)*AI().field,dt);else{throwTo(base);ai.think=AI().think}}}}
   checkOuts();
   runnersStep(dt);
 
@@ -1929,7 +1930,7 @@ async function dbWeeklyWelcome(){
 }
 async function dbLeaderboard(tab='weekly'){
   if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}DB.rankTab=tab;
-  setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:6px;width:min(380px,96%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%;font-size:13px">전체</button><button data-a="dbrank" data-id="weekly" class="${tab==='weekly'?'':'s'}" style="width:100%;font-size:13px">주간</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%;font-size:13px">친구</button></div><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button><button class="s" data-a="back">홈으로</button>`);
+  setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:6px;width:min(380px,96%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%;font-size:13px">전체</button><button data-a="dbrank" data-id="weekly" class="${tab==='weekly'?'':'s'}" style="width:100%;font-size:13px">주간</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%;font-size:13px">친구</button></div><button class="s" data-a="back">홈으로</button><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button>`);
   let ids=null;
   if(tab==='friends'){
     const f=await dbClient.from('friend_requests').select('sender_id,receiver_id').eq('status','accepted').or(`sender_id.eq.${DB.user.id},receiver_id.eq.${DB.user.id}`);
