@@ -746,7 +746,7 @@ function covers(){
   return res}
 function moveTo(f,x,y,spd,dt){const d=dist(f.x,f.y,x,y);if(d<.01)return;const s=Math.min(d,spd*dt);f.x+=(x-f.x)/d*s;f.y+=(y-f.y)/d*s}
 
-const CATCH_DELAY_IN=.3,CATCH_DELAY_OUT=.7;          // 공을 잡은 뒤 송구하기까지 걸리는 시간 (내야수 / 외야수)
+const CATCH_DELAY_IN=.4,CATCH_DELAY_OUT=1;          // 공을 잡은 뒤 송구하기까지 걸리는 시간 (내야수 / 외야수)
 function throwTo(base){
   const b=S.ball,h=S.holder;if(h<0)return;
   if(S.hd!=null&&S.t<S.hd&&S.hd-S.t<1){S.dq=base;return}
@@ -756,7 +756,7 @@ function throwTo(base){
   b.state='throw';b.sx=f.x;b.sy=f.y;b.base=base%4;b.u=0;
   const relay=b.relay&&S.outs>S.play.outsBefore;      // 송구를 받아 아웃을 잡은 뒤의 연결 송구
   const stealThrow=S.play&&S.play.steal&&h===1?STEAL_THROW:1;      // 포수의 도루 저지 송구
-  b.dur=Math.max(.15,d/(throwSpd(h)*(relay?RELAY:1)*stealThrow));b.by=h;S.holder=-1}
+  b.dur=Math.max(.15,d/(throwSpd(h)*(relay?RELAY:1)*stealThrow))+(stealThrow>1?.1:0);b.by=h;S.holder=-1}
 function hold(i,relay){
   const b=S.ball;b.relay=false;
   S.hd=(relay||(S.play&&S.play.steal&&i===1))?null:S.t+(i>=6?CATCH_DELAY_OUT:CATCH_DELAY_IN);S.dq=null;b.state='held';b.vx=b.vy=0;S.holder=i;S.ctl=i;ai.think=isAI(defense())?AI().think:0}
@@ -795,6 +795,14 @@ function canSlide(r){
   if(r.done||r.slide||S.ball.hr||S.ball.foul)return false;
   if(r.dir>0)return r.p>=1-SLIDE_NEAR;
   return r.dir<0&&r.p<=SLIDE_NEAR&&!(r.retag&&r.from>r.start)}
+function toggleRunner(i){
+  const r=S.r[i];if(!r||r.done||r.slide||S.ball.hr||S.ball.foul)return;
+  if(r.forced?r.queued:r.dir>0){if(r.forced)r.queued=false;else r.dir=r.p>0?-1:0}
+  else{if(r.forced&&r.dir>0)r.queued=true;else if(!r.retag&&!blocked(r))r.dir=1}}
+function runnerHit(x,y){            // 화면을 누른 위치에서 가장 가까운 주자 (구장 좌표 x)
+  const off=WIDE?12:4,lim=WIDE?30:26;let bi=-1,bd=lim;
+  S.r.forEach((r,i)=>{if(r.done)return;const p=runnerPos(r),on=stand(r),d=dist(x,y,fx(p[0])+(on?off:0),fy(p[1])-(on?off:0));if(d<bd){bd=d;bi=i}});
+  return bi}
 function slideRunners(){for(const r of S.r)if(canSlide(r)){r.slide=true;r.queued=false}}
 function runnersStep(dt){
   const b=S.ball,ai_=isAI(offense());
@@ -946,6 +954,7 @@ function stepPlay(dt){
 
   // ---- 주루 조작 (타격 버튼) ----
   if(!isAI(offense())){let a;while((a=take(offense(),'a')))if(a.pid==null)toggleRunners();
+    {let q;while((q=take(offense(),'rr')))toggleRunner(q.i)}
     if(take(offense(),'sl'))slideRunners()}
 
   if(S.dive){S.dive.t+=dt;if(S.dive.t>=DIVE_T+DIVE_UP)S.dive=null}
@@ -1140,7 +1149,8 @@ function drawField(){
   if(S.ph==='play'){
     for(const r of S.r)if(!r.done){const p=runnerPos(r),on=stand(r),x=fx(p[0])+(on?off:0),y=fy(p[1])-(on?off:0);
       if(r.slide){const t=basePos(target(r));slider(x,y,oc,'주',WIDE?11:8,Math.atan2(fy(t[1])-fy(p[1]),fx(t[0])-fx(p[0])))}
-      else player(x,y,oc,'주',WIDE?11:8)}
+      else player(x,y,oc,'주',WIDE?11:8);
+      if(offense()===myTeam&&!S.hr&&!(r.forced?false:false)){g.strokeStyle=(r.forced?r.queued:r.dir>0)?'rgba(129,199,132,.9)':'rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();g.arc(x,y,WIDE?17:13,0,7);g.stroke()}}
   }else S.bases.forEach((v,i)=>{if(v){const a=BASE[i+1],nx=BASE[(i+2)%4],fr=LEAD_FR[ldLv()],x=fx(a[0]+(nx[0]-a[0])*fr)+off,y=fy(a[1]+(nx[1]-a[1])*fr)-off;     // 리드만큼 다음 베이스 쪽으로 떨어져 섬
     if(S.steal&&stealers().includes(i+1)){g.strokeStyle='#ff5252';g.lineWidth=3;g.globalAlpha=.6+.4*Math.sin(performance.now()/110);g.beginPath();g.arc(x,y,(WIDE?19:14)+2,0,7);g.stroke();g.globalAlpha=1}
     player(x,y,oc,'주',WIDE?11:8)}});
@@ -1462,7 +1472,7 @@ function hint(){
   if(S.ph==='ready')return controlMode==='zone'?(bat?'드래그로 원을 공이 올 곳에 맞추기 · 놓으면 스윙':'드래그로 투구 위치 조준 · 놓으면 던져요'):(bat?'◀▶▲▼ 노란 원을 공이 올 곳으로 옮기고 스윙':'◀▶▲▼ 조준점 · 구종 고르고 던지기');
   if(S.ph==='pitch')return controlMode==='zone'?(bat?'원을 공에 맞추고 타이밍에 손을 놓으면 스윙!':'공이 날아가요…'):(bat?'◀▶▲▼ 원을 공에 맞춰요! 홈에 올 때 스윙':'공이 날아가요…');
   if(S.ph==='play')
-    return S.play&&S.play.steal?(bat?'도루 중! 스페이스: 진루 ↔ 귀루':'도루! 2·3 버튼으로 송구하세요'):bat?'스윙 버튼(스페이스): 진루 ↔ 귀루':'노란 테두리 야수 이동 → 공 잡고 송구';
+    return S.play&&S.play.steal?(bat?'도루 중! 스페이스: 진루 ↔ 귀루':'도루! 2·3 버튼으로 송구하세요'):bat?'스페이스: 모두 진루 ↔ 귀루 · 주자 터치: 그 주자만':'노란 테두리 야수 이동 → 공 잡고 송구';
   return''}
 // 누워서 미끄러지는 모습
 function slider(x,y,k,label,r,ang){
@@ -1543,6 +1553,7 @@ cv.addEventListener('pointerdown',e=>{
     return}
   if(S&&S.ph==='ready'&&offense()!==myTeam&&!S.hr){const q=pitchSlider();if(x>=q.x1-12&&x<=q.x2+12&&Math.abs(y-q.y)<=28){const i=Math.max(0,Math.min(4,Math.round((x-q.x1)/(q.x2-q.x1)*4)));pitchSliderPointerId=e.pointerId;act('p'+i);try{cv.setPointerCapture(e.pointerId)}catch(_){}return}}
   for(const b of buttons())if(!(b.k==='a'&&controlMode==='zone'&&S&&['ready','pitch'].includes(S.ph))&&(b.w?Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<24:dist(x,y,b.x,b.y)<b.r+4))return b.k==='psw'?void(pcOpen=!pcOpen):b.k==='hsw'?void(phOpen=!phOpen):act(b.k);
+  if(S&&S.ph==='play'&&!S.hr&&offense()===myTeam&&Array.isArray(S.r)){const ri=runnerHit(x-OX,y);if(ri>=0){act('rr',{i:ri});return}}   // 주자를 직접 눌러 그 주자만 진루/귀루
   if(controlMode==='zone'&&S&&['ready','pitch','dead'].includes(S.ph)&&(!S.hr||offense()===myTeam)){   // 드래그 시작 (끝나지 않은 이전 드래그가 있으면 새 터치로 교체)
     dragId=e.pointerId;dragLast=[x,y];dragMoved=0;dragArmed=['ready','pitch'].includes(S.ph);try{cv.setPointerCapture(e.pointerId)}catch(_){}
     return}
@@ -1976,7 +1987,7 @@ function menu(msg){
   ov.classList.add('home')}
 function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
-  <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 진루 ↔ 귀루<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
+  <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 모든 주자 진루 ↔ 귀루 · 주자를 직접 터치(클릭)하면 그 주자만 진루 ↔ 귀루 (초록 테두리=진루 중)<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
   <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·두산·SSG·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루
   <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br><b>리드</b>: 1루·2루·3루 주자는 베이스에서 다음 베이스 쪽으로 몇 걸음 떨어져 서요. 리드는 자동으로 잡혀요. 보통은 기본 리드를 잡고, 빠른 주자는 큰 리드를 잡을 때가 있고, 도루 준비 중에는 항상 큰 리드를 잡아요. 리드가 클수록 도루와 진루에 유리하지만 견제사 위험이 커져요. 빠른 주자는 잘 안 잡혀요. 베이스를 떠난 주자는 뜬공이 잡히면 되돌아가야 하고, 리드 중에 태그되면 아웃이에요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
@@ -2026,13 +2037,13 @@ bat:`<svg class="tsvg" viewBox="0 0 300 130"><rect width="300" height="130" rx="
 pitch:`<svg class="tsvg" viewBox="0 0 300 130"><rect width="300" height="130" rx="12" fill="#102418"/><g font-size="12" fill="#fff" text-anchor="middle"><rect x="14" y="12" width="60" height="30" rx="8" fill="#ffca28"/><text x="44" y="32" fill="#222">직구</text><rect x="82" y="12" width="60" height="30" rx="8" fill="#37474f"/><text x="112" y="32">커브</text><rect x="150" y="12" width="60" height="30" rx="8" fill="#37474f"/><text x="180" y="32">체인지</text><rect x="218" y="12" width="42" height="30" rx="8" fill="#37474f"/><text x="239" y="32">투심</text><rect x="264" y="12" width="32" height="30" rx="8" fill="#37474f"/><text x="280" y="32" font-size="10">슬라</text></g><circle cx="70" cy="88" r="32" fill="none" stroke="#4a6a55" stroke-width="3"/><circle cx="70" cy="88" r="14" fill="#78909c"/><text x="30" y="93" font-size="14" fill="#fff" text-anchor="middle">◀</text><text x="110" y="93" font-size="14" fill="#fff" text-anchor="middle">▶</text><text x="70" y="52" font-size="12" fill="#fff" text-anchor="middle">▲ 높게</text><text x="70" y="128" font-size="12" fill="#fff" text-anchor="middle">▼ 낮게</text><circle cx="232" cy="88" r="32" fill="#ffca28"/><text x="232" y="94" font-size="17" font-weight="bold" fill="#222" text-anchor="middle">던지기</text></svg>`,
 field:`<svg class="tsvg" viewBox="0 0 300 130"><rect width="300" height="130" rx="12" fill="#2e7d32"/><polygon points="150,16 230,66 150,116 70,66" fill="#c19a6b"/><polygon points="150,34 212,66 150,98 88,66" fill="#3e8e41"/><g fill="#fff"><rect x="224" y="60" width="12" height="12"/><rect x="144" y="10" width="12" height="12"/><rect x="64" y="60" width="12" height="12"/><rect x="144" y="110" width="12" height="12"/></g><circle cx="112" cy="62" r="11" fill="#fff" stroke="#ffca28" stroke-width="3"/><circle cx="118" cy="82" r="4" fill="#fff" stroke="#999"/><path d="M122 58 Q180 30 222 62" stroke="#ffca28" stroke-width="3" fill="none" stroke-dasharray="6 5"/><text x="258" y="78" font-size="13" fill="#fff" text-anchor="middle">1루</text><text x="150" y="9" font-size="11" fill="#fff" text-anchor="middle">2루</text></svg>`};
 const TCARD={
- bat:{h:'🏏 1/3 타격',b:['공이 멀리서 날아와 점점 커져요. <b>노란 원</b>을 조이스틱(PC는 ◀▶▲▼)으로 공이 지나갈 위치(좌우·높이)에 맞춰요. 흰 네모는 <b>ABS 스트라이크 존</b>이에요.','공이 원 안으로 들어오는 순간 <b>스윙 버튼</b>(PC는 스페이스)! 원과 공이 가까울수록, 타이밍이 맞을수록 멀리 날아가요. 공보다 위를 치면 뜬공, 아래를 치면 땅볼이에요.','컨택이 높은 타자일수록 노란 원이 커서 맞히기 쉬워요.','공이 맞으면 타자가 달려요. 이때 스윙 버튼은 <b>한 베이스 더 달리기 ↔ 돌아가기</b>, 슬라이딩 버튼(PC는 E)은 베이스로 미끄러져 들어가요.'],go:'타격 연습 시작'},
+ bat:{h:'🏏 1/3 타격',b:['공이 멀리서 날아와 점점 커져요. <b>노란 원</b>을 조이스틱(PC는 ◀▶▲▼)으로 공이 지나갈 위치(좌우·높이)에 맞춰요. 흰 네모는 <b>ABS 스트라이크 존</b>이에요.','공이 원 안으로 들어오는 순간 <b>스윙 버튼</b>(PC는 스페이스)! 원과 공이 가까울수록, 타이밍이 맞을수록 멀리 날아가요. 공보다 위를 치면 뜬공, 아래를 치면 땅볼이에요.','컨택이 높은 타자일수록 노란 원이 커서 맞히기 쉬워요.','공이 맞으면 타자가 달려요. 이때 스윙 버튼은 <b>한 베이스 더 달리기 ↔ 돌아가기</b>, 슬라이딩 버튼(PC는 E)은 베이스로 미끄러져 들어가요.','주자가 여러 명일 땐 <b>주자를 직접 터치(클릭)</b>하면 그 주자만 진루 ↔ 귀루를 바꿀 수 있어요. 초록 테두리는 진루 중이에요.'],go:'타격 연습 시작'},
  pitch:{h:'⚾ 2/3 투구',b:['아래 버튼으로 <b>구종</b>(직구·커브·체인지업·투심·슬라이더)을 고르고 <b>던지기</b>! PC는 1~5 키와 스페이스예요.','던지기 전에 조이스틱 ◀▶▲▼로 <b>조준점</b>(빨간 십자)을 옮겨요. 존 안(좌우·높이)에 던져야 스트라이크예요.','던진 공은 조준점을 향해 날아가요(던진 뒤엔 움직일 수 없어요). 제구가 낮거나 지치면 조준점에서 더 빗나가요.','공 3개를 던져 보세요. 이번에는 타자가 치지 않아요.'],go:'투구 연습 시작'},
  field:{h:'🧤 3/3 수비',b:['투구하면 이번에는 타자가 쳐요! 타구가 나오면 <b>노란 테두리</b> 야수가 자동으로 정해져요. 조이스틱으로 공 쪽으로 달려가요.','야수가 공을 잡으면 <b>1루·2루·3루·홈 버튼</b>(PC는 숫자 1~4)으로 송구해서 주자를 아웃시켜요. 타자는 1루로 뛰니까 이번에는 <b>1루</b>!','공이 멀면 슬라이딩 버튼(PC는 E)으로 몸을 날려 잡을 수도 있어요.'],go:'수비 연습 시작'}};
 function tutModal(id){
   TUT.modal=true;
   if(id==='end'){
-    setUI(`<div class="tutc"><h2>🎓 연습 완료!</h2><ul><li>✅ <b>타격·주루</b> 노란 원을 공에 맞추고 스윙, 스윙 버튼으로 진루/귀루</li><li>✅ <b>투구</b> 구종 선택, 조준점 맞추기</li><li>✅ <b>수비</b> 야수 이동 → 송구로 아웃</li><li>더 알아두기: 투구 전 <b>도루</b>(R) · <b>견제</b>(Z·X·C) · <b>고의사구</b>(I) · <b>투수교체</b>(P) · <b>대타</b>(B). 주자는 자동으로 리드를 잡아요. 자세한 건 홈 화면의 <b>📖 규칙</b>에 있어요.</li></ul><div class="tb"><button data-a="tutplay">🤖 AI 대전 시작</button><button class="s" data-a="tutquit">홈으로</button></div></div>`);
+    setUI(`<div class="tutc"><h2>🎓 연습 완료!</h2><ul><li>✅ <b>타격·주루</b> 노란 원을 공에 맞추고 스윙, 스윙 버튼으로 진루/귀루 (주자를 직접 터치하면 그 주자만)</li><li>✅ <b>투구</b> 구종 선택, 조준점 맞추기</li><li>✅ <b>수비</b> 야수 이동 → 송구로 아웃</li><li>더 알아두기: 투구 전 <b>도루</b>(R) · <b>견제</b>(Z·X·C) · <b>고의사구</b>(I) · <b>투수교체</b>(P) · <b>대타</b>(B). 주자는 자동으로 리드를 잡아요. 자세한 건 홈 화면의 <b>📖 규칙</b>에 있어요.</li></ul><div class="tb"><button data-a="tutplay">🤖 AI 대전 시작</button><button class="s" data-a="tutquit">홈으로</button></div></div>`);
   }else{
     const c=TCARD[id];
     setUI(`<div class="tutc"><h2>${c.h}</h2>${TSVG[id]}<ul>${c.b.map(t=>'<li>'+t+'</li>').join('')}</ul><div class="tb"><button data-a="tutgo">${c.go}</button><button class="s" data-a="tutquit">건너뛰기</button></div></div>`)}
@@ -2079,7 +2090,7 @@ function tutCoach(){
     if(S.ph==='play')return null;
     if(S.ph==='pitch')return['공이 원 안에 올 때 스윙!','스윙 버튼 · ◀▶▲▼로 노란 원을 공에 맞춰요',['a','joy']];
     return[T.foul?'파울! 방향이 빗나갔어요 — 다시!':'1/3 타격 · 노란 원을 움직여 보세요','◀▶▲▼ 조이스틱으로 원을 옮기고 공이 오면 스윙'+(T.sw>=2?' · 원을 공 가까이에':''),['joy']]}
-  if(T.step==='run')return S.ph==='play'?['맞았어요! 달려요','스윙 버튼: 한 베이스 더 ↔ 돌아가기 · 슬라이딩 버튼으로 미끄러져요',['a','sl']]:null;
+  if(T.step==='run')return S.ph==='play'?['맞았어요! 달려요','스윙 버튼: 한 베이스 더 ↔ 돌아가기 · 주자를 직접 터치하면 그 주자만 · 슬라이딩 버튼으로 미끄러져요',['a','sl']]:null;
   if(T.step==='pitch'){
     const n=Math.min(3,S.pid-T.pid0);
     if(S.ph==='pitch')return['공이 날아가요 ('+n+'/3)','던진 뒤에는 공을 움직일 수 없어요',[]];
@@ -2315,7 +2326,7 @@ function showEnd(){
   if(S&&S.hr)return derbyEnd();
   if(net&&net.spec)return showEndSpec();
   const freshResult=!overShown;overShown=true;
-  const m=S.score[myTeam],o=S.score[1-myTeam],earned=freshResult?achRecordGame(m,o):[],userName=DB.profile?.nickname||'나';
+  const m=S.score[myTeam],o=S.score[1-myTeam],earned=freshResult&&mode!=='ai'?achRecordGame(m,o):[],userName=DB.profile?.nickname||'나';
   if(m>best){best=m;try{localStorage.setItem('bb_best',best)}catch(e){}}
   setUI(`${m>o?'<div class="confetti">'+Array.from({length:40},(_,i)=>`<i style="left:${(i*2.5+Math.random()*2).toFixed(1)}%;background:hsl(${i*47%360},90%,60%);animation-duration:${(2.5+Math.random()*2.5).toFixed(1)}s;animation-delay:-${(Math.random()*4).toFixed(1)}s"></i>`).join('')+'</div>':''}<h1>${m>o?'🏆 승리!':m<o?'😢 패배':'🤝 무승부'}</h1><p style="font-size:22px">${TEAMS[S.team[myTeam]][1]}(${escHtml(userName)}) ${m} : ${o} ${TEAMS[S.team[1-myTeam]][1]}(${escHtml(playerNick(1-myTeam))})</p>${mode==='ai'?`<p>AI 난이도: ${LEVELS[level].n}</p>`:''}${achAwardHTML(earned)}${streakHTML()}<div class="rec" id="rec">${recHTML()}</div><button data-a="share">📤 기록·하이라이트 공유</button><p id="shnote"></p>${mode==='online'&&net&&net.host?'<p id="rankresult" class="dim">랭킹 결과 저장 중…</p>':''}${endButtons()}`);
   ov.classList.add('end');if(m>o)ov.classList.add('win');if(mode==='online'&&net&&net.host&&!net.rankSubmitted){net.rankSubmitted=true;dbRecordOnlineMatch()}}
