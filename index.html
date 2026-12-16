@@ -366,8 +366,8 @@ const curPit=t=>(S&&S.lu&&S.cp&&roster(S.team[t]).pit[S.cp[t]])||NEUTP;
 // 체력: 투구수가 (20+체력×0.5)구를 넘으면 지치기 시작해 15구 뒤에 최대. 이 기준은 3이닝 경기 기준이고 경기 이닝 수에 비례해서 늘어남 (9이닝이면 3배)
 const fatK=()=>S&&S.max?S.max/3:1;
 const FAT_MIN=10;                                   // 지치기 시작하는 투구수의 최소값 (9이닝 기준)
-const FAT_SP=60,FAT_RP=15,FAT_SP_STA=78,FAT_CL=30,FAT_CL_STA=55,   // 마무리(투수 명단의 마지막)는 30구 · 평균 체력 55 기준
-  FAT_RP_STA=58,FAT_SLOPE=.75;   // 평균 체력(선발 78 · 불펜 58)인 투수가 선발 60구 · 불펜 15구에서 지치기 시작. 체력이 1 높을수록 .75구(9이닝 기준) 늦게 지침
+const FAT_SP=55,FAT_RP=15,FAT_SP_STA=78,FAT_CL=30,FAT_CL_STA=55,   // 마무리(투수 명단의 마지막)는 30구 · 평균 체력 55 기준
+  FAT_RP_STA=58,FAT_SLOPE=.75;   // 평균 체력(선발 78 · 불펜 58)인 투수가 선발 55구 · 불펜 15구에서 지치기 시작. 체력이 1 높을수록 .75구(9이닝 기준) 늦게 지침
 //                      // 지치기 시작하는 투구수 (9이닝 기준): 선발 60구 · 그 외 투수 15구 (이닝 수에 비례). 체력 능력치와는 무관
 const FATK=.5;                                       // 지치기 시작하는 투구수 배율 (1이면 (20+체력×0.5)구, .5면 그 절반)
 function fat(t){if(!S||!S.pcnt||S.hr)return 0;const p=curPit(t),n=S.pcnt[t][S.cp[t]]||0,k=fatK(),isSP=!!(S.lu&&S.lu[t]&&S.cp[t]===S.lu[t].sp),isCL=!isSP&&S.team&&S.cp[t]===roster(S.team[t]).pit.length-1,st=Math.max(FAT_MIN,(isSP?FAT_SP+(p.sta-FAT_SP_STA)*FAT_SLOPE:isCL?FAT_CL+(p.sta-FAT_CL_STA)*FAT_SLOPE:FAT_RP+(p.sta-FAT_RP_STA)*FAT_SLOPE))*(S.max||9)/9;return Math.max(0,Math.min(1,(n-st)/(15*k)))}   // 0 싱싱 ~ 1 지침
@@ -1610,7 +1610,7 @@ for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{
 for(const n of['pointerup','pointercancel'])document.addEventListener(n,e=>{if(e.pointerId===dragId&&e.target!==cv)endDrag(e)});
 cv.addEventListener('lostpointercapture',e=>{if(e.pointerId===dragId)setTimeout(()=>{if(e.pointerId===dragId&&dragLast)endDrag(null)},0)});
 document.addEventListener('keydown',e=>{
-  if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
+  if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return;
   if(e.code==='KeyT'&&net&&net.joined&&!net.spec){e.preventDefault();chatShow(true);chatInput.focus();return}
   if(e.code==='Escape'&&!chatBox.hidden){chatShow(false);return}
   if(e.code==='Escape'){if(TUT&&TUT.modal)return;if(settingsOpen)setUI('');else openSettings();return}
@@ -1928,6 +1928,58 @@ async function dbWeeklyWelcome(){
     setUI(`<h1>🏆 주간 랭킹</h1><p>${escHtml(DB.profile.nickname)} 선수, 이번 주도 파이팅!</p><div style="width:min(340px,92%);display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px auto"><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>지난주 순위</small><h2 style="color:#ffca28;margin:8px 0">${previous}</h2><small>${dbWeekLabel(prev)}</small></div><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>이번 주 순위</small><h2 style="color:#ffca28;margin:8px 0">${current}</h2><small>${dbWeekLabel(now)}</small></div></div><p class="dim">승리 3점 · 무승부 1점 · 패배 0점</p><button data-a="dbrank" data-id="weekly">주간 랭킹 보기</button><button class="s" data-a="back">게임 시작</button>`);
   }catch(e){console.warn('주간 랭킹 조회:',e);DB.weeklySetupError=e?.message||String(e)}
 }
+
+// ---- 의견함: 유저가 의견을 남기면 개발자가 골라서 공개하고 답변을 달아요. 올린 지 7일이 지나면 사라짐 (Supabase 'feedback' 표, 설정 SQL은 feedback_setup.sql) ----
+const FB_DAYS=7;
+async function dbFeedback(){
+  if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}
+  setUI(`<h1>💬 의견함</h1><p>원하는 기능이나 불편한 점을 남겨 줘!<br><small class="dim">개발자가 골라서 공개한 의견과 답변만 모두에게 보여요</small></p><textarea id="fbtext" maxlength="200" rows="3" placeholder="의견을 적어 줘 (최대 200자)" style="width:min(340px,88%);box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #aaa;font-size:16px;font-family:inherit;resize:none"></textarea><button data-a="dbfbsend">의견 보내기</button><p id="dbmsg" class="dim">올린 의견은 ${FB_DAYS}일 뒤에 자동으로 사라져요</p><button class="s" data-a="back">홈으로</button><div id="fblist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><p class="dim" style="font-size:10px;opacity:.5;overflow-wrap:anywhere;max-width:340px">내 계정 ID: ${escHtml(DB.user.id)}</p>`);
+  if(DB.fbAdmin==null){const a=await dbClient.from('feedback_admins').select('user_id').eq('user_id',DB.user.id);DB.fbAdmin=!a.error&&!!(a.data&&a.data.length)}
+  await dbFeedbackLoad();
+}
+function fbAgo(iso){const m=Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/60000));return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'}
+async function dbFeedbackLoad(){
+  const el=document.getElementById('fblist');if(!el)return;
+  const since=new Date(Date.now()-FB_DAYS*864e5).toISOString();
+  const r=await dbClient.from('feedback').select('id,user_id,nickname,body,created_at,visible,reply').gte('created_at',since).order('created_at',{ascending:false}).limit(100);
+  if(!document.getElementById('fblist'))return;
+  if(r.error){el.innerHTML='<p class="dim">의견함을 불러오지 못했어. Supabase 의견함 설정 SQL(feedback_setup.sql)을 먼저 실행해 줘.<br>'+escHtml(r.error.message)+'</p>';return}
+  if(!r.data.length){el.innerHTML='<p class="dim">아직 공개된 의견이 없어. 의견을 남겨 봐!</p>';return}
+  const adm=DB.fbAdmin,sb='float:right;font-size:11px;padding:2px 8px;margin:0 0 0 4px;width:auto';
+  el.innerHTML=r.data.map(x=>{
+    const mine=x.user_id===DB.user.id;
+    const tag=!x.visible?`<small style="color:#ffca28"> · ${mine?'비공개 (나와 개발자만 보여요)':'비공개'}</small>`:'';
+    const btns=(adm?`<button class="s" data-a="dbfbreply" data-id="${x.id}" style="${sb}">답변</button><button class="s" data-a="dbfbvis" data-id="${x.id}" data-v="${x.visible?0:1}" style="${sb}">${x.visible?'비공개로':'공개하기'}</button>`:'')+((mine||adm)?`<button class="s" data-a="dbfbdel" data-id="${x.id}" style="${sb}">삭제</button>`:'');
+    return `<div style="padding:10px 12px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><small style="opacity:.7">${escHtml(x.nickname)} · ${fbAgo(x.created_at)}</small>${tag}${btns}<div style="margin-top:4px;overflow-wrap:anywhere;white-space:pre-wrap">${escHtml(x.body)}</div>${x.reply?`<div style="margin-top:6px;padding:7px 9px;background:rgba(255,202,40,.16);border-radius:8px;overflow-wrap:anywhere;white-space:pre-wrap"><small style="color:#ffca28">👨‍💻 개발자 답변</small><br>${escHtml(x.reply)}</div>`:''}</div>`}).join('');
+}
+async function dbFeedbackSend(){
+  const box=document.getElementById('fbtext'),body=(box?.value||'').trim();
+  if(body.length<2){dbMsg('두 글자 이상 적어 줘.');return}
+  if(Date.now()-(DB.fbLast||0)<15000){dbMsg('조금 뒤에 다시 보내 줘 (15초에 한 번).');return}
+  DB.fbLast=Date.now();
+  const r=await dbClient.from('feedback').insert({user_id:DB.user.id,nickname:DB.profile.nickname,body:body.slice(0,200)});
+  if(r.error){DB.fbLast=0;dbMsg('보내지 못했어: '+r.error.message);return}
+  box.value='';dbMsg('의견을 보냈어! 개발자가 확인하고 골라서 공개할 거야 😊');await dbFeedbackLoad();
+}
+async function dbFeedbackDelete(id){
+  let q=dbClient.from('feedback').delete().eq('id',id);if(!DB.fbAdmin)q=q.eq('user_id',DB.user.id);
+  const r=await q;if(r.error){dbMsg('삭제하지 못했어: '+r.error.message);return}
+  await dbFeedbackLoad();
+}
+async function dbFeedbackVisible(id,v){
+  if(!DB.fbAdmin)return;
+  const r=await dbClient.from('feedback').update({visible:v===1||v==='1'}).eq('id',id);
+  if(r.error){dbMsg('바꾸지 못했어: '+r.error.message);return}
+  await dbFeedbackLoad();
+}
+async function dbFeedbackReply(id){
+  if(!DB.fbAdmin)return;
+  const text=prompt('답변을 적어 줘 (비우면 답변 삭제, 최대 300자)','');
+  if(text===null)return;
+  const r=await dbClient.from('feedback').update({reply:text.trim().slice(0,300)||null,replied_at:new Date().toISOString(),visible:true}).eq('id',id);
+  if(r.error){dbMsg('답변하지 못했어: '+r.error.message);return}
+  await dbFeedbackLoad();
+}
 async function dbLeaderboard(tab='weekly'){
   if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}DB.rankTab=tab;
   setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:6px;width:min(380px,96%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%;font-size:13px">전체</button><button data-a="dbrank" data-id="weekly" class="${tab==='weekly'?'':'s'}" style="width:100%;font-size:13px">주간</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%;font-size:13px">친구</button></div><button class="s" data-a="back">홈으로</button><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button>`);
@@ -2022,7 +2074,7 @@ function menu(msg){
   setUI(`<div class="logo"><div class="ball"></div><div class="title">DRAGON<small>BASEBALL</small></div></div>
   <div class="chips"><span>⚾ 던지고</span><span>🏏 치고</span><span>🧤 직접 수비</span></div>
   <div class="menu">${tutDone()?'':'<button class="big" data-a="tut" style="background:linear-gradient(#81c784,#388e3c);color:#fff;box-shadow:0 4px 0 #1b5e20,0 8px 14px rgba(0,0,0,.35)">🎓 튜토리얼 (처음이라면!)</button>'}<button class="big" data-a="play">▶ 게임 시작</button>
-  <div class="three"><button class="s" data-a="dbrank" data-id="weekly">🏆 주간 랭킹</button><button class="s" data-a="dbfriends">👥 친구</button></div><div class="three"><button class="s" data-a="achievements">🏅 업적</button><button class="s" data-a="dbnickedit">✏️ 닉네임 변경</button></div>
+  <div class="three"><button class="s" data-a="dbrank" data-id="weekly">🏆 주간 랭킹</button><button class="s" data-a="dbfriends">👥 친구</button></div><div class="three"><button class="s" data-a="dbfeedback">💬 의견함</button></div><div class="three"><button class="s" data-a="achievements">🏅 업적</button><button class="s" data-a="dbnickedit">✏️ 닉네임 변경</button></div>
   <div class="three"><button class="s" data-a="roster">📋 선수단</button><button class="s" data-a="rules">📖 규칙</button><button class="s" data-a="sound">🔊 소리</button></div>${tutDone()?'<div class="three"><button class="s" data-a="tut">🎓 튜토리얼 다시 보기</button></div>':''}</div>
   <p class="tag">방 목록에서 골라 바로 대전! 10개 구단 선택</p>
   <p id="note" class="best">${msg||'🏆 한 경기 최다 득점 '+best+'점'}</p><p style="font-size:12px;opacity:.5">v${VERSION}</p>`);
@@ -2633,6 +2685,11 @@ ov.addEventListener('click',e=>{
   else if(k==='dbrank'){dbLeaderboard(a.dataset.id||'all')}
   else if(k==='achievements'){achievementsScreen()}
   else if(k==='dbfriends'){dbFriends()}
+  else if(k==='dbfeedback'){dbFeedback()}
+  else if(k==='dbfbsend'){dbFeedbackSend()}
+  else if(k==='dbfbdel'){dbFeedbackDelete(a.dataset.id)}
+  else if(k==='dbfbvis'){dbFeedbackVisible(a.dataset.id,a.dataset.v)}
+  else if(k==='dbfbreply'){dbFeedbackReply(a.dataset.id)}
   else if(k==='dbfriendadd'){dbFriendAdd()}
   else if(k==='dbaccept'){dbAcceptFriend(a.dataset.id)}
   else if(k==='play'){playMenu()}
