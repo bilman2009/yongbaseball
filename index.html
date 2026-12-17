@@ -169,12 +169,13 @@ const RELAY=1.1;                                   // 병살 연결 송구 속�
 const TAG=10,TAG_SLIDE=8;                          // 태그 거리 (슬라이딩 주자는 좁음)
 const CATCH=.8;                                    // 야수 포구 범위 배율
 const INF_CATCH=1.14*1.07,INF_IDX=[0,2,3,4,5];           // 내야수(투수·1루·2루·3루·유격수)는 포구 범위가 14% 더 넓음 (여기에 다시 7% 증가)
-const cmI=i=>CATCH*(INF_IDX.includes(i)?INF_CATCH:1),cmF=f=>cmI(S.f.indexOf(f));
+const PIT_CATCH=.5;                                  // 투수는 투구 직후라 타구를 잘 못 잡음: 포구 범위 50%
+const cmI=i=>CATCH*(INF_IDX.includes(i)?INF_CATCH:1)*(i===0?PIT_CATCH:1),cmF=f=>cmI(S.f.indexOf(f));
 const PWK=.0032;                                    // 파워 차이가 비거리·홈런 확률에 주는 영향 (이전 .004의 80%)
 const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
-const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*(i>=6?.94:INF_IDX.includes(i)?.9:1)};   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
+const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*(i>=6?.94:INF_IDX.includes(i)?.9:1)*(i===0?.85:1)};   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
 const throwSpd=i=>THROW*(i===1?1.03*1.10:(INF_IDX.includes(i)?1.07:1)*(i===5?1.07*1.04:i===4?1.1*1.07:1));   // 포수 +3% · 내야수 +7% · 유격수 추가 +7%·+4% · 3루수 추가 +10%·+7%   // 포수 +3% · 유격수 +7% · 3루수 +10%
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
@@ -1941,7 +1942,7 @@ function dbWeekStart(offset=0){
 }
 function dbWeekLabel(v){const [y,m,d]=v.split('-').map(Number);return `${m}월 ${d}일 시작`}
 async function dbGetWeeklyRows(week,ids=null){
-  let q=dbClient.from('weekly_player_stats').select('user_id,nickname,points,wins,losses,draws,games,rating').eq('week_start',week).order('points',{ascending:false}).order('wins',{ascending:false}).order('rating',{ascending:false}).order('games',{ascending:true}).limit(500);
+  let q=dbClient.from('weekly_player_stats').select('user_id,nickname,points,wins,losses,draws,games,rating').eq('week_start',week).or('wins.gt.0,losses.gt.0').order('points',{ascending:false}).order('wins',{ascending:false}).order('rating',{ascending:false}).order('games',{ascending:true}).limit(500);
   if(ids)q=q.in('user_id',ids);
   return await q;
 }
@@ -2027,7 +2028,7 @@ async function dbLeaderboard(tab='weekly'){
     if(r.error){el.innerHTML=`<p class="dim">주간 랭킹을 불러오지 못했어. Supabase 주간 랭킹 설정 SQL을 먼저 실행해 줘.<br>${escHtml(r.error.message)}</p>`;return}
     el.innerHTML=`<p class="dim">${dbWeekLabel(week)} · 승리 3점 / 무승부 1점</p>`+(r.data.length?r.data.map((p,i)=>dbWeeklyLine(p,i+1)).join(''):'<p class="dim">이번 주 기록이 아직 없어. 온라인 대전을 해보자!</p>');return;
   }
-  let q=dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').order('rating',{ascending:false}).order('wins',{ascending:false}).limit(100);
+  let q=dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').or('wins.gt.0,losses.gt.0').order('rating',{ascending:false}).order('wins',{ascending:false}).limit(100);
   if(ids)q=q.in('id',ids);
   const r=await q;const el=document.getElementById('dbranklist');if(!el)return;
   if(r.error){el.innerHTML=`<p class="dim">랭킹 조회 실패: ${escHtml(r.error.message)}</p>`;return}
