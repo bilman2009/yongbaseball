@@ -175,7 +175,7 @@ const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
 const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*(i>=6?.94:INF_IDX.includes(i)?.9:1)};   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
-const throwSpd=i=>THROW*(i===1?1.03:i===5?1.07:i===4?1.1:1);   // 포수 +3% · 유격수 +7% · 3루수 +10%
+const throwSpd=i=>THROW*(i===1?1.03*1.10:(INF_IDX.includes(i)?1.07:1)*(i===5?1.07*1.04:i===4?1.1*1.07:1));   // 포수 +3% · 내야수 +7% · 유격수 추가 +7%·+4% · 3루수 추가 +10%·+7%   // 포수 +3% · 유격수 +7% · 3루수 +10%
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
@@ -1019,7 +1019,15 @@ function stepPlay(dt){
     if(b.state==='air'&&b.u>.82&&b.z<16&&dd>9*cmF(f)&&dd<18*cmF(f)&&!S.dive&&Math.random()<dt*AI().field*4)dive(0,0)
   }else if(!(S.dive&&S.dive.i===S.holder)){
     ai.think-=dt;
-    if(ai.think<=0){
+    // 런다운(협살): 주자가 베이스 사이에 갇히면 공을 든 야수가 주자를 쫓아가 좁히고, 던지면 확실히 먼저 도착할 때만 던짐
+    const runD=live().filter(r=>r.dir),hfD=S.f[S.holder];
+    const rd=runD.filter(r=>r.p>.03&&r.p<.97).map(r=>{const q=runnerPos(r);return{r,x:q[0],y:q[1],d:dist(hfD.x,hfD.y,q[0],q[1])}}).sort((a,b)=>a.d-b.d)[0];
+    if(rd&&rd.d<60){
+      const r=rd.r,base=target(r)%4,tb=basePos(base),dtb=dist(hfD.x,hfD.y,tb[0],tb[1]);
+      const trun=(r.dir>0?1-r.p:r.p)*BL/RUNSPD,tthrow=dtb/THROW+.15;
+      if(ai.think<=0&&dtb>=30&&tthrow<trun-.12){throwTo(base);ai.think=AI().think*.5}
+      else moveTo(hfD,rd.x,rd.y,fsp(hfD)*AI().field,dt)}
+    else if(ai.think<=0){
       const run=live().filter(r=>r.dir),hf=S.f[S.holder];
       // 태그하려고 베이스에서 기다리는 중이면 다시 던지지 않음
       const wait=run.some(r=>{const t=basePos(target(r));return dist(hf.x,hf.y,t[0],t[1])<7&&(r.dir>0?1-r.p:r.p)*BL/RUNSPD<1.2});
