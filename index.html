@@ -141,7 +141,7 @@ const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 �
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
-const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9*1.15,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
+const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9*1.15,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9*1.1,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
      // ZONE: 스트라이크 존 반폭 · ZH: 존 반높이(칸, 1칸≈6.5cm) · BODYX/BODYR: 타자 몸의 가로 위치와 반폭(몸에 맞는 공)
 const TIMING=.125*1.05;                          // 스윙 타이밍 허용 폭(초)
 // 슬라이딩: 야수는 .3초 몸을 날리고(포구 범위↑) .45초 일어남 / 주자는 베이스 근처에서 빨라지고 태그를 덜 당함
@@ -1412,8 +1412,32 @@ let controlMode='zone',dragId=null;
 try{const cm=localStorage.getItem('db_control_mode');if(cm==='joystick')controlMode='joystick'}catch(e){}
 function setControlMode(v){if(v!=='joystick'&&v!=='zone')return;controlMode=v;dragId=null;dragLast=null;try{localStorage.setItem('db_control_mode',v)}catch(e){}joyId=null;joy={x:0,y:0}}
 // 가로 화면에서는 버튼을 오른쪽 아래로 옮김
+const BTN_SCALE=1.2;                                   // 버튼 크기 배율 (이동키 제외)
+function layoutButtons(list){                          // 버튼을 키우고, 서로·이동키와 겹치지 않게 자리를 조정
+  const bs=list.map(b=>{const o=Object.assign({},b);o.r=b.r*BTN_SCALE;if(b.w){o.w=b.w*BTN_SCALE;o.h=44*BTN_SCALE}return o});
+  bs.forEach(b=>{b.x=480-(480-b.x)*1.1;b.y=764-(764-b.y)*1.18});
+  const hw=b=>b.w?b.w/2:b.r,hh=b=>b.w?b.h/2:b.r,PAD=5;
+  // 두 도형(원/사각형)이 겹치면 겹친 만큼 밀어낼 벡터를 돌려줌
+  const push=(a,b)=>{
+    if(!a.w&&!b.w){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,m=a.r+b.r+PAD-d;return m>0?[dx/d*m,dy/d*m]:null}
+    if(a.w&&b.w){const ox=hw(a)+hw(b)+PAD-Math.abs(b.x-a.x),oy=hh(a)+hh(b)+PAD-Math.abs(b.y-a.y);if(ox<=0||oy<=0)return null;
+      return ox<oy?[Math.sign(b.x-a.x||1)*ox,0]:[0,Math.sign(b.y-a.y||1)*oy]}
+    const R=a.w?a:b,C=a.w?b:a,cx=clamp(C.x,R.x-hw(R),R.x+hw(R)),cy=clamp(C.y,R.y-hh(R),R.y+hh(R));
+    const dx=C.x-cx,dy=C.y-cy,d=Math.hypot(dx,dy),m=C.r+PAD-d;if(m<=0)return null;
+    let vx,vy;if(d<.01){vx=Math.sign(C.x-R.x||1)*m;vy=0}else{vx=dx/d*m;vy=dy/d*m}
+    return a.w?[vx,vy]:[-vx,-vy]};                      // a→b 방향 기준
+  for(let it=0;it<200;it++){
+    for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){
+      const v=push(bs[i],bs[j]);if(!v)continue;
+      const ar=q=>q.w?q.w*q.h/3.14:q.r*q.r,mi=ar(bs[i])+1,mj=ar(bs[j])+1,fi=mj/(mi+mj),fj=mi/(mi+mj);bs[i].x-=v[0]*fi;bs[i].y-=v[1]*fi;bs[j].x+=v[0]*fj;bs[j].y+=v[1]*fj}
+    for(const b of bs){                                 // 이동키(조이스틱)는 피하고 화면 밖으로 나가지 않게
+      const dx=b.x-JOY.x,dy=b.y-JOY.y,d=Math.hypot(dx,dy),need=JOY.r+(b.w?hw(b):b.r)+PAD;
+      if(d<need){const k=need/(d||1);b.x=JOY.x+(d?dx*k:need);b.y=JOY.y+(d?dy*k:0)}
+      b.x=clamp(b.x,hw(b)+4,480-hw(b)-4);b.y=clamp(b.y,520+hh(b),758-hh(b))}}
+  return bs}
 function buttons(){
-  return WIDE?baseButtons().map(b=>Object.assign({},b,{x:b.x+W-480,y:b.y-180})):baseButtons()}
+  const bs=layoutButtons(baseButtons());
+  return WIDE?bs.map(b=>Object.assign({},b,{x:b.x+W-480,y:b.y-180})):bs}
 function baseButtons(){
   if(!S||S.ph==='over'||(net&&net.spec))return[];
   if(S.hr)return[{k:'a',l:'스윙!',x:376,y:680,r:62,c:'#ffca28'}];
@@ -1509,9 +1533,9 @@ function drawControls(){
   drawPitchSlider();
   for(const b of buttons()){
     const c=b.on?'#ffca28':b.c||'#37474f',dark=c==='#ffca28';
-    if(b.w){g.fillStyle=c;g.fillRect(b.x-b.w/2,b.y-22,b.w,44)}else circle(b.x,b.y,b.r,c);
-    text(b.l,b.x,b.y+(b.s?2:7),b.r>45?21:15,dark?'#222':'#fff');
-    if(b.s)text(b.s,b.x,b.y+17,10,dark?'#555':'#aaa')}}
+    if(b.w){g.fillStyle=c;g.fillRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h)}else circle(b.x,b.y,b.r,c);
+    text(b.l,b.x,b.y+(b.s?2:7),b.r>54?25:18,dark?'#222':'#fff');
+    if(b.s)text(b.s,b.x,b.y+20,11,dark?'#555':'#aaa')}}
 function hint(){
   if(S.ph==='over')return'';
   if(net&&net.spec)return'';
@@ -1601,7 +1625,7 @@ cv.addEventListener('pointerdown',e=>{
     else pcOpen=false;
     return}
   if(S&&S.ph==='ready'&&offense()!==myTeam&&!S.hr){const q=pitchSlider();if(x>=q.x1-12&&x<=q.x2+12&&Math.abs(y-q.y)<=28){const i=Math.max(0,Math.min(4,Math.round((x-q.x1)/(q.x2-q.x1)*4)));pitchSliderPointerId=e.pointerId;act('p'+i);try{cv.setPointerCapture(e.pointerId)}catch(_){}return}}
-  for(const b of buttons())if(!(b.k==='a'&&controlMode==='zone'&&S&&['ready','pitch'].includes(S.ph))&&(b.w?Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<24:dist(x,y,b.x,b.y)<b.r+4))return b.k==='psw'?void(pcOpen=!pcOpen):b.k==='hsw'?void(phOpen=!phOpen):act(b.k);
+  for(const b of buttons())if(!(b.k==='a'&&controlMode==='zone'&&S&&['ready','pitch'].includes(S.ph))&&(b.w?Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2+2:dist(x,y,b.x,b.y)<b.r+4))return b.k==='psw'?void(pcOpen=!pcOpen):b.k==='hsw'?void(phOpen=!phOpen):act(b.k);
   if(S&&S.ph==='play'&&!S.hr&&offense()===myTeam&&Array.isArray(S.r)){const ri=runnerHit(x-OX,y);if(ri>=0){act('rr',{i:ri});return}}   // 주자를 직접 눌러 그 주자만 진루/귀루
   if(controlMode==='zone'&&S&&['ready','pitch','dead'].includes(S.ph)&&(!S.hr||offense()===myTeam)){   // 드래그 시작 (끝나지 않은 이전 드래그가 있으면 새 터치로 교체)
     dragId=e.pointerId;dragLast=[x,y];dragMoved=0;dragArmed=['ready','pitch'].includes(S.ph);try{cv.setPointerCapture(e.pointerId)}catch(_){}
@@ -2216,7 +2240,7 @@ function drawTutFocus(){
   for(const f of c[2]){
     if(f==='joy'){g.beginPath();g.arc(JOY.x,JOY.y,JOY.r+8+pulse*4,0,7);g.stroke();continue}
     const b=buttons().find(v=>v.k===f);if(!b)continue;
-    if(b.w){g.strokeRect(b.x-b.w/2-5,b.y-27,b.w+10,54)}else{g.beginPath();g.arc(b.x,b.y,b.r+7+pulse*3,0,7);g.stroke()}}
+    if(b.w){g.strokeRect(b.x-b.w/2-5,b.y-b.h/2-5,b.w+10,b.h+10)}else{g.beginPath();g.arc(b.x,b.y,b.r+7+pulse*3,0,7);g.stroke()}}
   g.globalAlpha=1}
 
 
