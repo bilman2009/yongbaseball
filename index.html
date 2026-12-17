@@ -1511,7 +1511,7 @@ function endDrag(e){                                    // 손을 놓으면: 투
   if(isGuest()&&dragMoved>0)sendAim(true);
   if(S.ph==='ready'&&defense()===myTeam&&!S.hr){if(armed)act('a')}
   else if(S.ph==='pitch'&&offense()===myTeam)act('a');}
-function pitchSlider(){return WIDE?{x1:W-340,x2:W-55,y:450}:{x1:150,x2:460,y:585}}
+function pitchSlider(){return WIDE?{x1:W-340,x2:W-55,y:410}:{x1:150,x2:460,y:548}}
 function drawPitchSlider(){
   if(!S||S.ph!=='ready'||offense()===myTeam||S.hr)return;
   const q=pitchSlider(),names=['직구','커브','체인지업','투심','슬라이더'],x=q.x1+(q.x2-q.x1)*S.sel/4;
