@@ -141,7 +141,7 @@ const INNS=[3,5,7,9];                             // 고를 수 있는 이닝 �
 const gear=document.getElementById('gear'),cv=document.getElementById('c'),ov=document.getElementById('ov'),tskip=document.getElementById('tskip');
 let g=cv.getContext('2d');
 const IF=1.08,BL=90*IF;                              // 내야 배율(담장을 늘린 비율만큼) · 베이스 사이 거리
-const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9*1.15,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9*1.1,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD;   // HITSPD: 타구 속도 배율 (비거리는 그대로)
+const FENCE_C=312.5,FENCE_S=247.5,RUNSPD=24*1.1*1.05*1.1*1.05*1.12,FSPD=46*.88*.96*.93*1.03*1.05*.93,THROW=135*.88*.84*.93*.88*1.02*.96*1.03*1.05*.9*1.15,MOUND=60.5,ZONE=3.036,ZH=4.05,BODYX=6.8,BODYR=1.9,HITSPD=1.12*1.03*1.03*1.06*1.1*.93*.9*1.1,OUTFIELD=155*IF,ROLL=38*HITSPD*HITSPD*.55;   // 굴러가는 공의 마찰력 (이전의 55%)   // HITSPD: 타구 속도 배율 (비거리는 그대로)
      // ZONE: 스트라이크 존 반폭 · ZH: 존 반높이(칸, 1칸≈6.5cm) · BODYX/BODYR: 타자 몸의 가로 위치와 반폭(몸에 맞는 공)
 const TIMING=.125*1.05;                          // 스윙 타이밍 허용 폭(초)
 // 슬라이딩: 야수는 .3초 몸을 날리고(포구 범위↑) .45초 일어남 / 주자는 베이스 근처에서 빨라지고 태그를 덜 당함
@@ -176,7 +176,7 @@ const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
 const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*(i>=6?.94:INF_IDX.includes(i)?.9:1)*(i===0?.85:1)};   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
-const throwSpd=i=>THROW*(i===1?1.03*1.10:(INF_IDX.includes(i)?1.07:1)*(i===5?1.07*1.04:i===4?1.1*1.07:1));   // 포수 +3% · 내야수 +7% · 유격수 추가 +7%·+4% · 3루수 추가 +10%·+7%   // 포수 +3% · 유격수 +7% · 3루수 +10%
+const throwSpd=i=>THROW*(i===1?1.03*1.10:(INF_IDX.includes(i)?1.07:1)*(i===5?1.07*1.04*1.05:i===4?1.1*1.07*1.08:i===3?1.15:1));   // 포수 +3% · 내야수 +7% · 유격수 추가 +7%·+4% · 3루수 추가 +10%·+7%   // 포수 +3% · 유격수 +7% · 3루수 +10%
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
 const FNAME=['투','포','1','2','3','유','좌','중','우'];
@@ -501,7 +501,7 @@ const STEAL_THROW=1.5;                              // 포수가 도루를 잡�
 const LEAD_FR=[0,.12,.22];                          // 리드 폭(베이스 사이 거리의 비율): 0 없음 · 1 보통 · 2 크게
 const LEAD_STEAL=.3;                                // 리드 폭 차이가 도루 출발 거리에 반영되는 비율 (크게 하면 도루가 너무 쉬워짐)
 const LEAD_BASE=LEAD_FR[1];                         // 도루 출발 거리(lead)는 보통 리드 기준으로 맞춰져 있음
-const PICK_P=[0,.06,.3];                            // 견제 한 번에 잡힐 확률 (주자가 빠를수록 낮아짐)
+const PICK_P=[0,.03,.03];                            // 견제 한 번에 잡힐 확률 (주자가 빠를수록 낮아짐)
 const lsOf=i=>i===2&&S.l3&&S.l3[offense()]===0?0:LEAD_FR[ldLv()];       // 3루 주자는 붙어 있기(0) 또는 리드 선택 가능
 const ldLv=()=>S.steal?Math.max(2,S.ldm[offense()]):S.ldm[offense()];    // 도루 준비 중엔 큰 리드
 const stand=r=>r.dir===0&&r.p<=(r.lp||0)+1e-6;     // 베이스(또는 리드 위치)에 서 있는 주자
@@ -842,10 +842,15 @@ function runnerHit(x,y){            // 화면을 누른 위치에서 가장 가�
   S.r.forEach((r,i)=>{if(r.done)return;const p=runnerPos(r),on=stand(r),d=dist(x,y,fx(p[0])+(on?off:0),fy(p[1])-(on?off:0));if(d<bd){bd=d;bi=i}});
   return bi}
 function slideRunners(){for(const r of S.r)if(canSlide(r)){r.slide=true;r.queued=false}}
+const TURN_FAT=1,TURN_T=.4,TURN_SLOW=.7;                // 방향을 바꿀 때: 뛴 거리 1베이스만큼 더 지침 + 0.4초 동안 70% 속도
+const RUN_TIRE=.06,RUN_TIRE_MIN=.75;                    // 1베이스를 뛸 때마다 속도 6%씩 감소 (최대 25%까지)
 function runnersStep(dt){
   const b=S.ball,ai_=isAI(offense());
   for(const r of live()){
-    const sp=dt*RUNSPD*spdMul(r)*(b.hr?2.6:1)*(r.slide?1.25:1)/BL;
+    if(r.dir){if(r.ld&&r.dir!==r.ld&&!b.hr){r.fat=(r.fat||0)+TURN_FAT;r.turnT=TURN_T}r.ld=r.dir}
+    if(r.turnT>0)r.turnT-=dt;
+    const tir=(b.hr?1:Math.max(RUN_TIRE_MIN,1-RUN_TIRE*(r.fat||0)))*(r.turnT>0?TURN_SLOW:1);   // 뛴 거리(베이스 수)가 쌓일수록 점점 느려짐
+    const sp=dt*RUNSPD*spdMul(r)*tir*(b.hr?2.6:1)*(r.slide?1.25:1)/BL;r.fat=(r.fat||0)+sp;
     // AI 주자: 승부가 될 때 슬라이딩
     if(ai_&&canSlide(r)&&ballEta(target(r)%4)<1)r.slide=true;
     if(r.dir>0){
@@ -2563,13 +2568,13 @@ function lobbyPick(id){
   else{if(net.picks[0]===id)return;net.myPick=id;net.picks[1]=id;net.send({t:'team',id,lu:loadLU(id),uid:DB.user?.id||null,nickname:DB.profile?.nickname||'상대'} )}
   lobbySync()}
 // 다른 앱에 다녀와도 이어지도록: 자리를 비우면 일시정지, 연결이 끊기면 자동 재연결
-const SILENT=3000,GIVEUP=180000;                  // 무응답 판정 / 재연결 포기 시간(ms)
+const SILENT=5000,GIVEUP=180000;                  // 무응답 판정 / 재연결 포기 시간(ms)
 const RETRY=6000,JOIN_LIMIT=40000;                // 접속 재시도 간격 / 처음 입장 제한 시간(ms)
 // 방장에게 접속 시도. 아직 안 열린 이전 시도는 버리고 하나만 유지
 function dial(n){
   n.tried=Date.now();n.tries=(n.tries||0)+1;if(!n.joined&&!n.host&&!n.spec)diag('방 '+n.code+' 접속 시도 '+n.tries+'회…');
   if(n.pending&&!n.pending.open)try{n.pending.close()}catch(e){}
-  try{n.pending=n.peer.connect(n.id,{metadata:{key:n.key},reliable:false});attach(n,n.pending)}catch(e){}}
+  try{n.pending=n.peer.connect(n.id,{metadata:{key:n.key},reliable:true});attach(n,n.pending)}catch(e){}}
 const waiting=()=>!!(mode!=='menu'&&net&&net.joined&&(net.down||net.peerAway||document.hidden));
 function markDown(n){if(!n.down){n.down=true;n.downAt=Date.now();n.tried=n.downAt-RETRY+1500}}   // 1.5초 뒤 첫 재접속
 function attach(n,conn){
@@ -2594,7 +2599,7 @@ function netTick(){
   if(!n.down)return;
   if(now-n.downAt>GIVEUP)return lost('상대와 연결이 끊겼어요.');
   if(n.peer.disconnected&&!n.peer.destroyed){try{n.peer.reconnect()}catch(e){}}
-  else if(!n.host&&now-n.tried>RETRY)dial(n)}
+  else if(!n.host&&now-n.tried>RETRY&&(!(n.conn&&n.conn.open)||now-n.last>10000))dial(n)}   // 연결이 열려 있으면 10초 넘게 조용할 때만 다시 접속
 setInterval(netTick,1000);
 document.addEventListener('visibilitychange',()=>{
   keys.clear();joyId=null;joy={x:0,y:0};
@@ -2611,7 +2616,9 @@ function connect(code,host){
   const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,   // 같은 버전끼리만 연결
     peer=mkPeer(host?id:undefined);
   const n=net={peer,id,conn:null,host,code,key:host?null:genCode()+genCode(),picks:[null,null],myPick:null,opened:false,joined:false,down:false,peerAway:false,last:0,
-    send(d){if(this.spec)return;if(this.conn&&this.conn.open)try{this.conn.send(d)}catch(e){}
+    send(d){if(this.spec)return;
+      const dc=this.conn&&this.conn.dataChannel,jam=dc&&dc.bufferedAmount>32768&&d&&(d.t==='i'||(d.t==='s'&&d.slim));   // 보내는 줄이 밀려 있으면 곧 낡아질 상태·입력은 건너뜀 (쌓여서 몇 초씩 멈추는 것 방지)
+      if(this.conn&&this.conn.open&&!jam)try{this.conn.send(d)}catch(e){}
       if(this.specs&&this.specs.length&&d){
         let m=null;
         if(SPEC_FWD[d.t])m=d;
@@ -2773,7 +2780,7 @@ function loopBody(now){
   const guest=mode==='online'&&net&&!net.host;
   if(S&&(mode==='ai'||mode==='online')){
     if(!guest&&S.ph!=='over'&&!(settingsOpen&&mode==='ai')&&!waiting()&&!(TUT&&TUT.modal)){update(dt);if(TUT)tutUpdate(dt)}
-    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .025 : .033)){sendT=0;
+    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .033 : .04)){sendT=0;
       if(guest)net.send({t:'i',x,y,q:(net.oq=(net.oq||0)+1)});
       else{const nowT=performance.now(),full=S.ph==='over'||S.ph!==net.lastPh||nowT-(net.fullT||0)>1500;net.lastPh=S.ph;
         if(full){net.fullT=nowT;net.send({t:'s',q:(net.sq=(net.sq||0)+1),s:snapshot()})}else net.send({t:'s',q:(net.sq=(net.sq||0)+1),s:slimSnap(snapshot()),slim:1})}}
