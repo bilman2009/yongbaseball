@@ -2568,7 +2568,7 @@ function lobbyPick(id){
   else{if(net.picks[0]===id)return;net.myPick=id;net.picks[1]=id;net.send({t:'team',id,lu:loadLU(id),uid:DB.user?.id||null,nickname:DB.profile?.nickname||'상대'} )}
   lobbySync()}
 // 다른 앱에 다녀와도 이어지도록: 자리를 비우면 일시정지, 연결이 끊기면 자동 재연결
-const SILENT=5000,GIVEUP=180000;                  // 무응답 판정 / 재연결 포기 시간(ms)
+const SILENT=60000,GIVEUP=180000;                  // 무응답 판정 / 재연결 포기 시간(ms)
 const RETRY=6000,JOIN_LIMIT=40000;                // 접속 재시도 간격 / 처음 입장 제한 시간(ms)
 // 방장에게 접속 시도. 아직 안 열린 이전 시도는 버리고 하나만 유지
 function dial(n){
@@ -2795,7 +2795,8 @@ function loopBody(now){
   if(S&&S.ph!=='over'&&waiting()){                  // 상대를 기다리는 안내
     g.fillStyle='rgba(0,0,0,.72)';g.fillRect(0,H/2-62,W,100);
     text(net.down?'다시 연결하는 중…':'상대가 잠시 자리를 비웠어요',W/2,H/2-18,22,'#ffca28');
-    text('게임은 멈춰 있고, 돌아오면 이어져요',W/2,H/2+16,15)}}
+    text('게임은 멈춰 있고, 돌아오면 이어져요',W/2,H/2+16,15);
+    text((document.hidden?'내 화면이 가려짐':net.peerAway?'상대 화면이 가려짐':'무응답 '+Math.round((Date.now()-net.last)/1000)+'초')+' · 연결 '+(net.conn&&net.conn.open?'열림':'닫힘')+(net.host?' · 방장':' · 손님'),W/2,H/2+40,12,'#90a4ae')}}
 // 한 프레임에서 오류가 나도 게임이 통째로 멈추지 않게: 오류는 화면 아래에 잠깐 표시하고 다음 프레임을 계속 돌림
 let errN=0,errBox=null,errTm=0;
 function showErr(e){
