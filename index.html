@@ -2617,7 +2617,7 @@ function connect(code,host){
     peer=mkPeer(host?id:undefined);
   const n=net={peer,id,conn:null,host,code,key:host?null:genCode()+genCode(),picks:[null,null],myPick:null,opened:false,joined:false,down:false,peerAway:false,last:0,
     send(d){if(this.spec)return;
-      const dc=this.conn&&this.conn.dataChannel,jam=dc&&dc.bufferedAmount>32768&&d&&(d.t==='i'||(d.t==='s'&&d.slim));   // 보내는 줄이 밀려 있으면 곧 낡아질 상태·입력은 건너뜀 (쌓여서 몇 초씩 멈추는 것 방지)
+      const dc=this.conn&&this.conn.dataChannel,jam=dc&&dc.bufferedAmount>16384&&d&&(d.t==='i'||(d.t==='s'&&d.slim));   // 보내는 줄이 밀려 있으면 곧 낡아질 상태·입력은 건너뜀 (쌓여서 몇 초씩 멈추는 것 방지)
       if(this.conn&&this.conn.open&&!jam)try{this.conn.send(d)}catch(e){}
       if(this.specs&&this.specs.length&&d){
         let m=null;
@@ -2780,8 +2780,8 @@ function loopBody(now){
   const guest=mode==='online'&&net&&!net.host;
   if(S&&(mode==='ai'||mode==='online')){
     if(!guest&&S.ph!=='over'&&!(settingsOpen&&mode==='ai')&&!waiting()&&!(TUT&&TUT.modal)){update(dt);if(TUT)tutUpdate(dt)}
-    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .033 : .04)){sendT=0;
-      if(guest)net.send({t:'i',x,y,q:(net.oq=(net.oq||0)+1)});
+    if(mode==='online'&&net){sendT+=dt;if(sendT>=(guest ? .033 : (S.ph==='play'||S.ph==='pitch'?.04:.1))){sendT=0;
+      if(guest){const nw=performance.now();if(x!==net.lx||y!==net.ly||nw-(net.lxT||0)>250){net.lx=x;net.ly=y;net.lxT=nw;net.send({t:'i',x,y,q:(net.oq=(net.oq||0)+1)})}}   // 입력이 그대로면 250ms마다만 보냄
       else{const nowT=performance.now(),full=S.ph==='over'||S.ph!==net.lastPh||nowT-(net.fullT||0)>1500;net.lastPh=S.ph;
         if(full){net.fullT=nowT;net.send({t:'s',q:(net.sq=(net.sq||0)+1),s:snapshot()})}else net.send({t:'s',q:(net.sq=(net.sq||0)+1),s:slimSnap(snapshot()),slim:1})}}
     if(guest)guestSmooth(dt)}
