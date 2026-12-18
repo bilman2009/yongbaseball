@@ -693,6 +693,7 @@ function swing(early,x,bx,z,bz){       // early: 홈 도달까지 남은 시간(
   const R=HITR*tol,et=early/(TIMING*tol),dd=Math.hypot(x-bx,z-bz)/R,q=1-Math.hypot(et,dd);     // 방망이 원 안에 공이 있고 타이밍이 맞을수록 정타
   const lift=clamp((bz-z)/R,-1,1);                       // 공보다 방망이가 위면 뜬공, 아래면 땅볼 쪽
   if(q<=0)return;                       // 헛스윙: 공이 지나간 뒤 판정
+  (S.plog||(S.plog=[])).push([x,z,p.k]);   // 맞힌 공(파울 포함)도 ABS 위치 기록에 남김
   if(q<TIPQ){if(S.strikes>=2){S.tipK=true;return pitchEnd('strike','파울 팁!')}return foul('파울 팁')}   // 파울 팁(포수가 잡음)은 아주 살짝 스친 경우만: 2스트라이크면 삼진 · 그보다 빗맞은 공은 일반 타구 판정(파울이 많이 나옴)
   let ang=side()*early/TIMING*62+(x-bx)*4.5+rand(-14,14);   // 빠르면 당겨치기(우타 좌측 · 좌타 우측), 늦으면 밀어치기
   // 파울: 정타(q가 높을수록)일수록 적고, 빗맞을수록 많음. 맞힌 공 중 파울이 약 23%가 되도록 FOULK로 맞춤
