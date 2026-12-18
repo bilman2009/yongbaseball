@@ -2069,6 +2069,22 @@ async function dbFriendAdd(){
 }
 async function dbAcceptFriend(id){const r=await dbClient.from('friend_requests').update({status:'accepted'}).eq('id',id).eq('receiver_id',DB.user.id);if(r.error)dbMsg('수락 실패: '+r.error.message);else dbFriends()}
 function dbUuid(){if(crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
+// 온라인 대전 중 상대가 나가거나 연결이 끊기면 남은 사람의 몰수승 (+10점). 나간 사람은 패배 기록. 관전자·홈런레이스·이미 끝난 경기는 제외
+function forfeitWin(){
+  const n=net;
+  if(!n||n.spec||n.forfeitDone||mode!=='online'||!S||S.over||S.ph==='over'||S.hr||!n.joined)return false;
+  n.forfeitDone=true;
+  const oid=n.opponentId;
+  if(dbClient&&DB.ready&&DB.user&&oid&&oid!==DB.user.id){
+    const matchId=dbUuid();
+    (async()=>{
+      try{
+        const r=await dbClient.rpc('record_forfeit',{p_match_id:matchId,p_leaver_id:oid});
+        if(r.error)console.error('몰수승 기록 실패:',r.error);
+        else{await dbRefreshProfile();try{await dbClient.rpc('record_weekly_match',{p_match_id:matchId,p_opponent_id:oid,p_winner_id:DB.user.id})}catch(e){console.error(e)}}
+      }catch(e){console.error('몰수승 기록 예외:',e)}
+    })()}
+  return true}
 async function dbRecordOnlineMatch(){
   if(!dbClient||!DB.ready||!DB.user||!DB.profile||!net||!net.host||!net.opponentId||!S||S.hr){
     DB.lastMatch='주간 랭킹 저장 조건을 확인해 주세요 (로그인·방장·상대 연결 필요)';
@@ -2563,7 +2579,7 @@ function lobby(){
   ${n.host?`<button data-a="start" ${ready?'':'disabled'}>게임 시작</button><p class="dim">${ready?'방장: 먼저 수비(투수) · 친구: 먼저 타자':'두 명 모두 팀을 골라야 시작할 수 있어요'}</p>`:`<p class="dim">${ready?'방장이 시작하길 기다리는 중…':'팀을 골라 주세요. 둘 다 고르면 방장이 시작해요'}</p>`}
   <button class="s" data-a="back">나가기</button>`);
   ov.classList.add('lob')}
-function lobbySync(){if(net&&net.host)net.send({t:'lobby',picks:net.picks,inn:inns,nickname:DB.profile?.nickname||'방장'});if(mode==='lobby')lobby()}
+function lobbySync(){if(net&&net.host)net.send({t:'lobby',picks:net.picks,inn:inns,nickname:DB.profile?.nickname||'방장',uid:DB.user?.id||null});if(mode==='lobby')lobby()}
 function lobbyPick(id){
   if(!net||!TEAMS[id])return;
   if(net.host){if(net.picks[1]===id)return;net.picks[0]=id}
@@ -2599,7 +2615,7 @@ function netTick(){
   if(document.hidden)return;
   if(now-n.last>SILENT||!(n.conn&&n.conn.open))markDown(n);
   if(!n.down)return;
-  if(now-n.downAt>GIVEUP)return lost('상대와 연결이 끊겼어요.');
+  if(now-n.downAt>GIVEUP){const ff=forfeitWin();return lost(ff?'상대와 연결이 끊겨 몰수승 처리됐어요.':'상대와 연결이 끊겼어요.')}
   if(n.peer.disconnected&&!n.peer.destroyed){try{n.peer.reconnect()}catch(e){}}
   else if(!n.host&&now-n.tried>RETRY&&(!(n.conn&&n.conn.open)||now-n.last>10000))dial(n)}   // 연결이 열려 있으면 10초 넘게 조용할 때만 다시 접속
 setInterval(netTick,1000);
@@ -2689,7 +2705,7 @@ function specData(d){
     if(overShown&&d.s.ph!=='over'){overShown=false;setUI('')}
     S=d.s}}
 function onData(d){
-  if(d.t==='bye'){if(!(S&&S.over))lost('상대가 나갔어요.');else{net.left=true;if(overShown)showEnd()}return}
+  if(d.t==='bye'){if(!(S&&S.over)){const ff=forfeitWin();lost(ff?'상대가 나가서 몰수승 처리됐어요.':'상대가 나갔어요.')}else{net.left=true;if(overShown)showEnd()}return}
   if(d.t==='again'){net.peerAgain=true;if(net.host)againGo();if(S&&S.ph==='over'&&overShown)showEnd();return}
   if(d.t==='hb'){net.peerAway=!!d.away;return}
   if(d.t==='chat'){const m=String(d.m||'').slice(0,60);if(m)chatAdd(false,m);return}
@@ -2699,7 +2715,7 @@ function onData(d){
     else if(d.t==='aim')applyGuestAim(d);
     else if(d.t==='a'&&d.a){IN[1].acts.push(d.a);if(IN[1].acts.length>8)IN[1].acts.shift()}
   }else if(d.t==='lobby'){
-    if(Array.isArray(d.picks)&&d.picks.length===2){net.picks=d.picks.map(v=>Number.isInteger(v)&&TEAMS[v]?v:null);net.myPick=net.picks[1];net.opponentNickname=String(d.nickname||'방장').slice(0,12);if(INNS.includes(d.inn))net.inn=d.inn;if(mode==='lobby')lobby()}}
+    if(Array.isArray(d.picks)&&d.picks.length===2){net.picks=d.picks.map(v=>Number.isInteger(v)&&TEAMS[v]?v:null);net.myPick=net.picks[1];net.opponentNickname=String(d.nickname||'방장').slice(0,12);if(typeof d.uid==='string'&&/^[0-9a-f-]{36}$/i.test(d.uid))net.opponentId=d.uid;if(INNS.includes(d.inn))net.inn=d.inn;if(mode==='lobby')lobby()}}
   else if(d.t==='s'){
     if(d.q!=null){if(d.q<(net.rq||0))return;net.rq=d.q}   // 순서가 뒤바뀌어 늦게 온 옛 상태는 버림
     if(mode!=='online'){mode='online';overShown=false;setUI('')}
