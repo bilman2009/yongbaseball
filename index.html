@@ -176,7 +176,7 @@ const PWK=.0032;                                    // 파워 차이가 비거�
 const PSPD=.96;                                    // 투구 속도 배율
 const DROP=.06;                                  // 뜬공 포구 실책 확률 (6%)
 // 모든 야수의 송구 속도는 THROW 로 동일
-const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*(i>=6?.94:INF_IDX.includes(i)?.9:1)*(i===0?.85:1)};   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
+const fsp=f=>{const i=S.f.indexOf(f);return FSPD*.9*.95*.9*(i>=6?.893:INF_IDX.includes(i)?.9:1)*(i===0?.85:1)};   // + 이번에 다시 10% 느리게   // 전 야수 −14.5% 위에 외야수(좌·중·우) 추가 −6% · 내야수(투·1·2·3·유) 추가 −10%
 const throwSpd=i=>THROW*(i===1?1.03*1.10:(INF_IDX.includes(i)?1.07:1)*(i===5?1.07*1.04*1.05*1.06:i===4?1.1*1.07*1.08*1.08:i===3?1.15*1.04:1));   // 포수 +3% · 내야수 +7% · 유격수 추가 +7%·+4% · 3루수 추가 +10%·+7%   // 포수 +3% · 유격수 +7% · 3루수 +10%
 const BASE=[[0,0],[63.6*IF,63.6*IF],[0,127.3*IF],[-63.6*IF,63.6*IF]];
 // 0 투수 1 포수 2 1루수 3 2루수 4 3루수 5 유격수 6 좌익수 7 중견수 8 우익수
@@ -242,79 +242,83 @@ function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math
 
 const MINSPD=40;                                         // 모든 선수의 주력 최소값 (표에 더 낮게 적어도 40으로 올려서 씀)
 // 파워 조정: 낮은 선수(55 미만)는 -2, 중간(55~79)은 -5, 높은 선수(80 이상)는 -10 (표에 적힌 값을 기준으로 계산해서 씀)
-const powAdj=p=>p;
+// 통산 기록 -> 능력치 (KBO 통산 기록이 없는 선수는 표 값을 그대로 사용)
+// 능력치는 아래 표에 최종 수치로 직접 적혀 있음 (별도 환산 없음)
+const conAdj=(c,n)=>{const s=CAREER[n];return s?cl(35+(s[0]-0.200)*(80-35)/(0.320-0.200),35,80):c;};
+const powAdj=(p,n)=>{const s=CAREER[n];return s?cl(25+(s[1]-0.050)*(80-25)/(0.250-0.050),25,80):p;};
+const spdAdj=(v,n)=>{const s=CAREER[n];if(!s)return v;const d=s[2],tr=s[3];const r=(d+tr)>0?tr/(d+tr):0;return cl(40+r*(90-40)/0.2,40,90);};
 // 삼성 라이온즈(0번 팀)는 실제 선수 이름·포지션·좌우타. 능력치는 임의로 정한 값이라 아래 표에서 고치면 돼요
 // [이름, 포지션, 좌우, 컨택, 파워, 주력] — 앞 9명이 주전 타순, 뒤 6명이 교체 선수
 const SAMSUNG={
-  bat:[['김지찬','CF','L',69,27,85],['김성윤','RF','L',73,32,78],['박승규','LF','R',44,40,75],['디아즈','1B','L',53,80,53],['최형우','DH','L',54,46,41],
-    ['강민호','C','R',58,55,42],['김영웅','3B','L',36,68,63],['이재현','SS','R',49,52,73],['류지혁','2B','L',53,32,68],
-    ['윤정빈','RF','L',22,65,52],['전병우','3B','R',29,49,57],['김헌곤','LF','R',44,39,63],['김도환','C','R',20,32,55],['양도근','SS','R',24,26,72],['김현준','CF','L',33,29,70]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['김지찬','CF','L',72,30,85],['김성윤','RF','L',75,34,79],['박승규','LF','R',53,42,76],['디아즈','1B','L',60,80,56],['최형우','DH','L',76,71,49],
+    ['강민호','C','R',64,56,46],['김영웅','3B','L',47,69,65],['이재현','SS','R',57,53,75],['류지혁','2B','L',60,34,70],
+    ['윤정빈','RF','L',36,66,55],['전병우','3B','R',42,51,60],['김헌곤','LF','R',53,41,65],['김도환','C','R',35,34,58],['양도근','SS','R',38,29,74],['김현준','CF','L',45,32,72]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['원태인',73,77,72,'R'],['배찬승',93,74,78,'L'],['양창섭',70,64,66,'R'],['이승민',66,62,60,'L'],['김재윤',80,68,68,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 한화 이글스(8번 팀). 좌우 'S' = 양타. 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름
 const HANWHA={
-  bat:[['이도윤','2B','L',71,25,73],['페라자','RF','S',51,52,49],['문현빈','LF','L',59,44,53],['강백호','DH','L',47,64,40],['노시환','3B','R',42,59,44],
-    ['채은성','1B','R',58,52,42],['허인서','C','R',40,52,40],['이원석','CF','R',53,30,83],['심우준','SS','R',46,37,78],
-    ['최재훈','C','R',44,32,52],['황영묵','SS','L',33,29,70],['하주석','SS','L',29,39,63],['오재원','CF','L',22,26,72],['김태연','LF','R',46,44,57],['이진영','RF','R',20,65,55]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['이도윤','2B','L',73,28,75],['페라자','RF','S',58,53,53],['문현빈','LF','L',64,46,56],['강백호','DH','L',73,65,48],['노시환','3B','R',52,60,48],
+    ['채은성','1B','R',64,53,46],['허인서','C','R',50,53,45],['이원석','CF','R',60,33,84],['심우준','SS','R',54,39,79],
+    ['최재훈','C','R',53,34,55],['황영묵','SS','L',45,32,72],['하주석','SS','L',42,41,65],['오재원','CF','L',36,29,74],['김태연','LF','R',54,46,60],['이진영','RF','R',35,66,58]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['류현진',66,88,78,'L'],['김서현',80,62,40,'R'],['조동욱',70,68,60,'L'],['문동주',74,74,85,'R'],['정우주',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 두산 베어스(4번 팀). 능력치 값 묶음은 삼성과 똑같음
 const DOOSAN={
-  bat:[['박찬호','SS','R',55,30,60],['김민석','LF','L',59,31,45],['박준순','2B','R',67,52,63],['양의지','C','R',48,53,42],['세베리노','1B','R',53,80,52],
-    ['강승호','DH','R',52,52,55],['조수행','RF','L',22,26,90],['안재석','3B','L',51,43,75],['정수빈','CF','L',45,32,59],
-    ['김기연','C','R',44,39,52],['이유찬','SS','R',29,29,72],['오명진','2B','L',33,32,63],['양석환','DH','R',36,68,44],['김대한','RF','R',20,65,57],['박지훈','3B','L',24,49,55]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['박찬호','SS','R',61,33,63],['김민석','LF','L',64,34,49],['박준순','2B','R',70,53,65],['양의지','C','R',75,64,48],['세베리노','1B','R',60,80,55],
+    ['강승호','DH','R',59,53,58],['조수행','RF','L',36,29,90],['안재석','3B','L',58,45,76],['정수빈','CF','L',54,34,62],
+    ['김기연','C','R',53,41,55],['이유찬','SS','R',42,32,74],['오명진','2B','L',45,34,65],['양석환','DH','R',47,69,48],['김대한','RF','R',35,66,60],['박지훈','3B','L',38,51,58]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['곽빈',100,78,79,'R'],['최민석',76,65,68,'R'],['김정우',70,62,60,'R'],['김택연',80,68,40,'R'],['이영하',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // SSG 랜더스(5번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우: 주전→교체 순서대로
 const SSG={
-  bat:[['박성한','SS','L',68,31,46],['정준재','2B','L',51,30,62],['구자욱','LF','L',80,64,64],['최정','3B','R',62,80,51],['하인즈','RF','R',36,68,62],
-    ['김재환','DH','L',20,60,40],['고명준','1B','R',22,65,50],['조형우','C','R',29,49,55],['최지훈','CF','L',43,42,63],
-    ['이지영','C','R',44,39,62],['전의산','1B','L',44,40,73],['안상현','2B','R',24,26,70],['김민준','SS','R',33,29,68],['오태곤','LF','R',53,30,67],['한유섬','RF','L',20,32,53]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['박성한','SS','L',71,34,50],['정준재','2B','L',58,33,65],['구자욱','LF','L',80,65,77],['최정','3B','R',66,80,55],['하인즈','RF','R',47,69,65],
+    ['김재환','DH','L',35,64,45],['고명준','1B','R',36,66,54],['조형우','C','R',42,51,58],['최지훈','CF','L',52,44,65],
+    ['이지영','C','R',53,41,65],['전의산','1B','L',53,42,75],['안상현','2B','R',38,29,72],['김민준','SS','R',45,32,70],['오태곤','LF','R',60,33,69],['한유섬','RF','L',35,34,56]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['김광현',66,88,78,'L'],['이로운',80,62,40,'R'],['김민',74,74,85,'R'],['노경은',70,68,60,'R'],['조병헌',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 키움 히어로즈(9번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우는 타석 기준(우투좌타면 L), 투수 좌우는 던지는 손
 const KIWOOM={
-  bat:[['이주형','CF','L',67,28,83],['서건창','2B','L',64,29,47],['데이비슨','1B','R',47,62,43],['안치홍','DH','R',47,35,40],['임지열','LF','R',36,68,63],
-    ['최주환','3B','L',58,55,42],['박찬혁','RF','R',22,65,52],['어준서','SS','L',44,40,75],['김건희','C','R',29,49,57],
-    ['김재현','C','R',20,32,55],['김태진','2B','L',33,29,70],['여동욱','3B','R',44,39,63],['추재현','LF','L',49,52,73],['박주홍','RF','L',24,26,72],['임병욱','CF','L',71,25,90]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['이주형','CF','L',70,31,84],['서건창','2B','L',68,32,51],['데이비슨','1B','R',55,63,47],['안치홍','DH','R',55,37,45],['임지열','LF','R',47,69,65],
+    ['최주환','3B','L',64,56,46],['박찬혁','RF','R',36,66,55],['어준서','SS','L',53,42,76],['김건희','C','R',42,51,60],
+    ['김재현','C','R',35,34,58],['김태진','2B','L',45,32,72],['여동욱','3B','R',53,41,65],['추재현','LF','L',57,53,75],['박주홍','RF','L',38,29,74],['임병욱','CF','L',73,28,90]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['안우진',100,74,85,'R'],['하영민',66,88,78,'R'],['김성진',74,62,40,'R'],['박준현',80,55,65,'R'],['오석주',72,64,66,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // KIA 타이거즈(2번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우는 타석 기준(우투좌타면 L), 투수 좌우는 던지는 손
 const KIATIGERS={
-  bat:[['박재현','LF','L',51,48,62],['김선빈','DH','R',60,30,41],['김도영','3B','R',76,80,72],['카스트로','1B','L',36,68,42],['나성범','RF','L',46,61,40],
-    ['이호연','2B','L',58,30,73],['김호령','CF','R',36,40,53],['김태군','C','R',44,39,52],['정현창','SS','L',49,29,68],
-    ['한준수','C','L',53,55,52],['하주석','SS','L',29,52,57],['김규성','2B','L',20,49,72],['박정우','CF','L',33,40,70],['변우혁','1B','R',24,70,55],['홍창기','RF','L',35,27,45]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['박재현','LF','L',58,50,65],['김선빈','DH','R',74,32,52],['김도영','3B','R',77,80,74],['카스트로','1B','L',47,69,46],['나성범','RF','L',80,73,58],
+    ['이호연','2B','L',64,33,75],['김호령','CF','R',47,42,56],['김태군','C','R',53,41,55],['정현창','SS','L',57,32,70],
+    ['한준수','C','L',60,56,55],['하주석','SS','L',42,53,60],['김규성','2B','L',35,51,74],['박정우','CF','L',45,42,72],['변우혁','1B','R',38,71,58],['홍창기','RF','L',73,33,68]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['양현종',70,88,85,'L'],['전상현',74,74,40,'R'],['조상우',80,64,60,'R'],['곽도규',66,62,66,'L'],['이태양',72,68,78,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // kt 위즈(1번 팀). 능력치 값 묶음은 삼성과 똑같고 선수에게 나눠 준 것만 다름. 좌우는 타석 기준(우투좌타면 L), 투수 좌우는 던지는 손
 const KTWIZ={
-  bat:[['최원준','LF','L',75,36,59],['허경민','3B','R',58,28,63],['안현민','RF','R',71,70,70],['힐리어드','CF','L',46,72,49],['김현수','1B','L',58,40,40],
-    ['김상수','2B','R',56,28,42],['장성우','DH','R',36,68,44],['권동진','SS','L',33,25,75],['한승택','C','R',22,30,52],
-    ['조대현','C','R',20,32,52],['오윤석','2B','R',44,65,55],['류현인','3B','L',67,40,63],['장준원','SS','L',29,49,57],['장진혁','CF','L',24,39,90],['김민혁','LF','L',53,52,72]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['최원준','LF','L',76,38,62],['허경민','3B','R',64,31,65],['안현민','RF','R',73,71,72],['힐리어드','CF','L',54,72,53],['김현수','1B','L',77,55,54],
+    ['김상수','2B','R',62,31,46],['장성우','DH','R',47,69,48],['권동진','SS','L',45,28,76],['한승택','C','R',36,33,55],
+    ['조대현','C','R',35,34,55],['오윤석','2B','R',53,66,58],['류현인','3B','L',70,42,65],['장준원','SS','L',42,51,60],['장진혁','CF','L',38,41,90],['김민혁','LF','L',60,53,74]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['고영표',82,85,79,'R'],['소형준',72,74,78,'R'],['오원석',70,64,66,'L'],['손동현',74,62,60,'R'],['박영현',80,68,68,'R']].map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4]}))};
 // 롯데 자이언츠(6번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 4명
 const LOTTE={
-  bat:[['황성빈','CF','L',56,26,90],['고승민','2B','L',50,48,44],['레이예스','LF','S',78,66,61],['한동희','1B','R',56,62,52],['윤동희','RF','R',67,55,73],
-    ['전준우','DH','R',71,61,48],['손호영','3B','R',58,59,78],['전민재','SS','R',46,34,49],['손성빈','C','R',36,40,57],
-    ['유강남','C','R',44,46,44],['나승엽','1B','L',53,61,55],['한태양','2B','R',36,30,72],['박승욱','SS','L',40,34,67],['장두성','CF','L',29,26,87],['조세진','RF','R',33,45,73]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['황성빈','CF','L',62,29,90],['고승민','2B','L',58,50,48],['레이예스','LF','S',78,67,64],['한동희','1B','R',62,63,55],['윤동희','RF','R',70,56,75],
+    ['전준우','DH','R',73,62,52],['손호영','3B','R',64,60,79],['전민재','SS','R',54,36,53],['손성빈','C','R',47,42,60],
+    ['유강남','C','R',53,48,48],['나승엽','1B','L',60,62,58],['한태양','2B','R',47,33,74],['박승욱','SS','L',50,36,69],['장두성','CF','L',42,29,87],['조세진','RF','R',45,47,75]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['박세웅',75,62,69,'R','R'],['나균안',75,75,75,'R','L'],['김진욱',75,66,71,'L','L'],['정철원',82,68,62,'R','R'],['김원중',84,72,58,'R','R']]
     .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
 // NC 다이노스(7번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 5명(불펜 4 + 마무리). 능력치는 임의로 정한 값
 const NC={
-  bat:[['박민우','2B','L',72,28,70],['김주원','SS','S',62,45,80],['박건우','RF','R',70,48,55],['신재인','1B','R',48,55,50],['권희동','LF','R',55,50,45],
-    ['김휘집','3B','R',52,55,55],['서호철','DH','R',60,45,50],['김형준','C','R',50,62,42],['천재환','CF','R',48,40,66],
-    ['안중열','C','R',38,30,45],['도태훈','2B','L',40,25,58],['한재환','3B','R',36,38,52],['김한별','SS','R',30,22,65],['한석현','LF','L',44,28,72],['손아섭','RF','L',71,40,68]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['박민우','2B','L',80,40,87],['김주원','SS','S',66,47,81],['박건우','RF','R',80,56,58],['신재인','1B','R',56,56,54],['권희동','LF','R',61,52,49],
+    ['김휘집','3B','R',59,56,58],['서호철','DH','R',65,47,54],['김형준','C','R',58,63,46],['천재환','CF','R',56,42,68],
+    ['안중열','C','R',48,33,49],['도태훈','2B','L',50,28,61],['한재환','3B','R',47,40,55],['김한별','SS','R',42,25,67],['한석현','LF','L',53,31,74],['손아섭','RF','L',79,47,58]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['구창모',76,78,78,'L','L'],['김영규',74,66,48,'L','L'],['김진호',72,64,55,'R','R'],['배재환',78,60,45,'R','R'],['임정호',70,68,40,'L','L'],['류진욱',82,70,48,'R','R']]
     .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
 // LG 트윈스(3번 팀). 주전 9명 + 후보 6명, 선발 1명 + 불펜 5명(불펜 4 + 마무리). 능력치는 임의로 정한 값
 const LG={
-  bat:[['박해민','CF','L',70,25,80],['신민재','2B','L',68,22,80],['오스틴','1B','R',66,78,45],['문보경','3B','L',62,66,50],['문정빈','DH','R',50,40,50],
-    ['박동원','C','R',55,62,35],['이재원','LF','R',45,45,50],['오지환','SS','L',55,60,60],['송찬의','RF','R',45,55,55],
-    ['이주헌','C','R',45,30,45],['구본혁','SS','R',40,22,65],['천성호','2B','L',52,25,60],['문성주','LF','L',62,24,55],['최원영','RF','R',38,38,70],['후보 선수','3B','R',35,30,55]]
-    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:powAdj(a[4]),spd:Math.max(MINSPD,a[5])})),
+  bat:[['박해민','CF','L',72,28,81],['신민재','2B','L',71,25,81],['오스틴','1B','R',70,78,49],['문보경','3B','L',66,67,54],['문정빈','DH','R',58,42,54],
+    ['박동원','C','R',61,63,40],['이재원','LF','R',54,47,54],['오지환','SS','L',61,61,63],['송찬의','RF','R',54,56,58],
+    ['이주헌','C','R',54,33,49],['구본혁','SS','R',50,25,67],['천성호','2B','L',59,28,63],['문성주','LF','L',66,27,58],['최원영','RF','R',48,40,72],['후보 선수','3B','R',46,33,58]]
+    .map(a=>({n:a[0],p:a[1],h:a[2],con:a[3],pow:a[4],spd:a[5]})),
   pit:[['임찬규',74,76,78,'R','R'],['장현식',80,62,45,'R','R'],['고우석',84,62,40,'R','R'],['손주영',76,68,55,'L','L'],['김진성',70,66,40,'R','R'],['유영찬',82,68,57,'R','R']]
     .map(a=>({n:a[0],vel:a[1],ctl:a[2],sta:a[3],h:a[4],bat:a[5]}))};
 const REAL={0:SAMSUNG,1:KTWIZ,2:KIATIGERS,3:LG,4:DOOSAN,5:SSG,6:LOTTE,7:NC,8:HANWHA,9:KIWOOM};                   // 실제 선수 이름을 쓰는 팀
@@ -799,7 +803,8 @@ function throwTo(base){
   b.dur=Math.max(.15,d/(throwSpd(h)*(relay?RELAY:1)*stealThrow))+(stealThrow>1?.1:0);b.by=h;S.holder=-1}
 function hold(i,relay){
   const b=S.ball;b.relay=false;
-  S.hd=(relay||(S.play&&S.play.steal&&i===1))?null:S.t+(i>=6?CATCH_DELAY_OUT:CATCH_DELAY_IN);S.dq=null;b.state='held';b.vx=b.vy=0;S.holder=i;S.ctl=i;ai.think=isAI(defense())?AI().think:0}
+  S.hd=(S.play&&S.play.steal&&i===1)?null:S.t+(relay?.2:i>=6?CATCH_DELAY_OUT:CATCH_DELAY_IN);   // 송구를 받은 뒤에도 0.2초는 던지기 전 기다림
+  S.dq=null;b.state='held';b.vx=b.vy=0;S.holder=i;S.ctl=i;ai.think=isAI(defense())?AI().think:0}
 
 function ballEta(base){    // 수비가 공을 그 베이스에 가져오는 데 걸리는 예상 시간
   const b=S.ball,t=basePos(base);
@@ -1891,7 +1896,6 @@ async function dbBoot(){
       const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).maybeSingle();if(q.error)throw q.error;
       DB.profile=q.data;DB.ready=true;
       if(!DB.profile)nicknameScreen();
-      else dbWeeklyWelcome();
       return true;
     }catch(e){console.error('Supabase:',e);DB.ready=false;dbConnectionError(e?.message||String(e));return false}
     finally{DB.booting=false}
@@ -1935,7 +1939,7 @@ async function dbSaveNick(){
     if(r.error){dbMsg(r.error.code==='23505'?'이미 사용 중인 닉네임이야. 다른 닉네임을 골라 줘.':'저장 실패: '+r.error.message);return}
     const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).single();
     if(q.error)throw q.error;
-    DB.profile=q.data;menu('⚾ '+nick+'로 시작해 보자!');dbWeeklyWelcome();
+    DB.profile=q.data;menu('⚾ '+nick+'로 시작해 보자!');
   }catch(e){console.error('닉네임 저장:',e);dbMsg('저장 실패: '+(e?.message||String(e)))}
 }
 function dbProfileLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.rating}점</b></div>`}
@@ -1954,8 +1958,8 @@ async function dbGetWeeklyRows(week,ids=null){
   return await q;
 }
 function dbWeeklyLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.points}점</b></div>`}
-async function dbWeeklyWelcome(){
-  if(DB.weeklyWelcomeShown||!DB.ready||!DB.profile)return;
+async function dbWeeklyWelcome(force){
+  if((DB.weeklyWelcomeShown&&!force)||!DB.ready||!DB.profile)return;
   DB.weeklyWelcomeShown=true;
   try{
     const now=dbWeekStart(0),prev=dbWeekStart(-1);
@@ -1965,7 +1969,7 @@ async function dbWeeklyWelcome(){
     const cr=cur.findIndex(x=>x.user_id===DB.user.id),pr=old.findIndex(x=>x.user_id===DB.user.id);
     const current=cr<0?'아직 순위 없음':`${cr+1}위 · ${cur[cr].points}점`;
     const previous=pr<0?'지난주 기록 없음':`${pr+1}위 · ${old[pr].points}점`;
-    setUI(`<h1>🏆 주간 랭킹</h1><p>${escHtml(DB.profile.nickname)} 선수, 이번 주도 파이팅!</p><div style="width:min(340px,92%);display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px auto"><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>지난주 순위</small><h2 style="color:#ffca28;margin:8px 0">${previous}</h2><small>${dbWeekLabel(prev)}</small></div><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>이번 주 순위</small><h2 style="color:#ffca28;margin:8px 0">${current}</h2><small>${dbWeekLabel(now)}</small></div></div><p class="dim">승리 3점 · 무승부 1점 · 패배 0점</p><button data-a="dbrank" data-id="weekly">주간 랭킹 보기</button><button class="s" data-a="back">게임 시작</button>`);
+    setUI(`<h1>🏆 주간 랭킹</h1><p>${escHtml(DB.profile.nickname)} 선수, 이번 주도 파이팅!</p><div style="width:min(340px,92%);display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px auto"><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>지난주 순위</small><h2 style="color:#ffca28;margin:8px 0">${previous}</h2><small>${dbWeekLabel(prev)}</small></div><div style="padding:15px 8px;background:rgba(255,255,255,.09);border-radius:12px"><small>이번 주 순위</small><h2 style="color:#ffca28;margin:8px 0">${current}</h2><small>${dbWeekLabel(now)}</small></div></div><p class="dim">승리 3점 · 무승부 1점 · 패배 0점</p><button data-a="dbrank" data-id="weeklylist">주간 랭킹 보기</button><button class="s" data-a="back">게임 시작</button>`);
   }catch(e){console.warn('주간 랭킹 조회:',e);DB.weeklySetupError=e?.message||String(e)}
 }
 
@@ -2022,6 +2026,8 @@ async function dbFeedbackReply(id){
   await dbFeedbackLoad();
 }
 async function dbLeaderboard(tab='weekly'){
+  if(tab==='weekly'){if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}return dbWeeklyWelcome(true)}   // 주간 랭킹 버튼: 먼저 지난주·이번 주 순위 화면
+  if(tab==='weeklylist')tab='weekly';
   if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}DB.rankTab=tab;
   setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:6px;width:min(380px,96%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%;font-size:13px">전체</button><button data-a="dbrank" data-id="weekly" class="${tab==='weekly'?'':'s'}" style="width:100%;font-size:13px">주간</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%;font-size:13px">친구</button></div><button class="s" data-a="back">홈으로</button><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button>`);
   let ids=null;
