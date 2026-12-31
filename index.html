@@ -396,6 +396,17 @@ function changePitcher(t,i){
   if(!S||S.ph!=='ready'||!Number.isInteger(i)||i<0||i>4||S.used[t].includes(i))return false;
   {const mg=S.score[t]-S.score[1-t],po=S.pi[t][S.cp[t]];if(po)po.out=mg;S.pi[t][i]={in:mg,out:null}}   // 등판 때·강판 때 우리 팀 리드 (홀드·세이브 판정용)
   S.cp[t]=i;S.used[t].push(i);say('투수 교체! '+curPit(t).n,1.6);return true}
+function ejectPitcher(t){                              // 머리 맞은 공: 투수 퇴장, 남은 투수 중 최고로 교체
+  if(!S)return;
+  const out=curPit(t),r=roster(S.team[t]).pit,cur=S.cp[t];
+  hlAdd('🚫 '+out.n+' 퇴장 (머리 맞는 공)','','out');
+  const left=r.map((_,i)=>i).filter(i=>!S.used[t].includes(i));
+  if(!left.length){say(out.n+' 퇴장 · 남은 투수 없음',2.4);return}
+  left.sort((a,b)=>(r[b].vel+r[b].ctl+r[b].sta)-(r[a].vel+r[a].ctl+r[a].sta));
+  const mg=S.score[t]-S.score[1-t],po=S.pi[t][cur];if(po)po.out=mg;S.pi[t][left[0]]={in:mg,out:null};
+  S.cp[t]=left[0];S.used[t].push(left[0]);
+  say('투수 퇴장! '+out.n+' → '+r[left[0]].n,2.6);
+}
 function aiRelief(d){                                  // AI 감독: 투수가 지치면 새 타자 때 남은 투수 중 가장 좋은 투수로 교체
   if(S.balls||S.strikes||fat(d)<.7)return;
   const p=roster(S.team[d]).pit,c=p.map((_,i)=>i).filter(i=>!S.used[d].includes(i));if(!c.length)return;
@@ -677,7 +688,11 @@ function stepPitch(dt){
   }
   if(S.ph!=='pitch')return;
   // 몸에 맞는 공: 존을 벗어난 공이 타자 몸에 닿음 (스윙했으면 인정 안 됨)
-  if(!p.swung&&p.y<=2&&p.y>=-2&&!inZone(p.x,p.z)&&Math.abs(p.x-side()*BODYX)<=BODYR&&Math.abs(p.z)<=9)return takeFirst('몸에 맞는 공!');
+  if(!p.swung&&p.y<=2&&p.y>=-2&&!inZone(p.x,p.z)&&Math.abs(p.x-side()*BODYX)<=BODYR&&Math.abs(p.z)<=9){
+    const head=p.z>=6.3;                                // 높은 쪽(머리·얼굴)에 맞으면 투수 퇴장
+    takeFirst('몸에 맞는 공!');
+    if(head)ejectPitcher(1-offense());
+    return}
   const lag=(mode==='online'?.35:.06);
   if(p.y<=0){p.over+=dt;if(p.over>=lag){
     if(p.swung)pitchEnd('strike','헛스윙!');
@@ -1854,6 +1869,15 @@ function chatSend(msg){
   msg=String(msg).trim().slice(0,60);
   if(!msg||!net||!(net.conn&&net.conn.open)||Date.now()-chatLast<400)return false;
   chatLast=Date.now();net.send({t:'chat',m:msg});chatAdd(true,msg);return true}
+function chatFrom(name,msg){                       // 관전자 등 다른 사람이 보낸 글
+  const line=document.createElement('div');line.textContent=name+': '+msg;line.style.color='#80deea';
+  chatLog.appendChild(line);while(chatLog.childNodes.length>80)chatLog.firstChild.remove();
+  chatLog.scrollTop=chatLog.scrollHeight;
+  if(chatBox.hidden){const t=line.cloneNode(true);toast.appendChild(t);while(toast.childNodes.length>3)toast.firstChild.remove();setTimeout(()=>t.remove(),5000);chatBtn.classList.add('new')}
+  play('chat')}
+function relayChat(m,from){                        // 방장이 관전자들에게 중계
+  const n=net;if(!n||!n.specs)return;
+  for(const c of n.specs)if(c.open)try{c.send({t:'chat',m,from})}catch(e){}}
 function chatShow(on){
   chatBox.hidden=!on;
   if(on){chatBtn.classList.remove('new');toast.textContent='';keys.clear();joyId=null;joy={x:0,y:0};chatLog.scrollTop=chatLog.scrollHeight}
@@ -2145,7 +2169,7 @@ function menu(msg){
 function rules(){
   setUI(`<h1>📖 규칙</h1><div class="rules">
   <h3>조작</h3><b>투수</b> 1·2·3·4·5 구종 (직구·커브·체인지업·투심·슬라이더), 스페이스 던지기, 방향키로 조준점 이동 (던진 뒤엔 공을 움직일 수 없음) (ABS 3D 존: 좌우·높이 모두 맞아야 스트라이크 · 공이 라인에 걸쳐도 스트라이크)<br><b>타자</b> ◀▶▲▼ 노란 원(컨택이 높을수록 큼) 이동, 공이 원 안에 오는 순간 스페이스 스윙. 공보다 위를 치면 뜬공, 아래면 땅볼<br><b>주루</b> 타구 후 스페이스: 모든 주자 진루 ↔ 귀루 · 주자를 직접 터치(클릭)하면 그 주자만 진루 ↔ 귀루 (초록 테두리=진루 중)<br><b>3루 주자</b> 투구 전 L 키(또는 3루 리드 버튼)로 <b>베이스에 붙어 있기 ↔ 리드</b> 선택. 붙어 있으면 견제사가 없고 뜬공 뒤 귀루가 필요 없지만, 땅볼 때 출발이 늦어요<br><b>수비</b> 방향키 이동, 1·2·3·4(홈) 송구, Q 교체<br><b>슬라이딩</b> 인플레이 중 E 또는 Shift. 수비는 몸을 날려 포구, 주자는 베이스 근처에서 진루·귀루 슬라이딩<br>휴대폰은 설정에서 조이스틱 또는 ABS 존 직접 터치 조작을 선택
-  <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·LG·두산·SSG·롯데·NC·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루<br><b>폭투</b> 주자가 있을 때 존에서 멀리 벗어난 볼은 포수가 놓칠 수 있어요. 벗어난 정도에 따라 확률이 커지고 최대 20%예요. 폭투가 나면 공이 포수 뒤로 빠지고 굴러가요. 포수(수비)가 공을 주워 오는 동안 주자는 직접(또는 AI가) 진루할지 정해요 (볼카운트는 볼 +1)
+  <h3>선수단</h3>팀마다 타자 15명·투수 5명(삼성·kt·KIA·LG·두산·SSG·롯데·NC·한화·키움 외에는 가상 선수). 홈 화면의 <b>선수단</b>에서 타순과 선발 투수를 정해요. 타자는 <b>컨택</b>(맞히는 폭)·<b>파워</b>(비거리)·<b>주력</b>(주루·도루 속도), 좌·우타는 선수마다 정해져 있고, <b>양타</b>는 투구 전에 좌타·우타 버튼(H)으로 골라요. 대타를 고르는 동안에는 경기가 멈춰요. 투수는 <b>구속</b>·<b>제구</b>(조준 정확도)·<b>체력</b>이고, 투구수가 늘면 구속·제구가 떨어져요. 수비 중 투구 전에 <b>투수교체</b>(P)로 남은 투수를 올릴 수 있어요 (한 번 내려간 투수는 못 나와요). 공격 중 투구 전에 <b>대타</b>(B)로 벤치 타자를 내보낼 수 있고, AI도 2회부터 가끔 대타를 써요<h3>경기장</h3>파울 라인 바깥의 좁은 파울 지역까지만 수비 가능, 관중석으로 간 공은 못 잡음<br>땅에 떨어진 타구의 비거리(m) 표시, 펜스는 중앙 ${Math.round(FENCE_C*METER)}m, 좌우 ${Math.round(FENCE_S*METER)}m<h3>홈런레이스</h3>타자를 한 명 골라 투수가 던져 주는 느린 직구(배팅볼)를 쳐요. <b>홈런이 아닌 타구와 헛스윙, 파울은 모두 아웃</b>이에요. 안 친 공만 아웃이 아니에요. 아웃 ${HR_OUTS}개를 다 쓰면 끝나고, 홈런 수와 비거리 합계로 기록이 남아요. 파워가 높은 타자가 유리하지만 컨택이 높아야 맞히기 쉬워요<h3>친구 대전</h3>한 명이 다른 앱에 가면 일시정지, 돌아오면 이어서 진행<br>채팅: 💬 버튼 또는 T 키<h3>점수판</h3>R 득점 · H 안타 · E 실책 · B 볼넷과 몸에 맞는 공<h3>경기</h3>3이닝, 동점이면 4회부터 승부치기 (무사 2루에서 시작)<br>존을 벗어난 공이 타자 몸에 맞으면 1루 출루, 머리 쪽에 맞으면 투수가 퇴장하고 다음 투수로 교체<br><b>폭투</b> 주자가 있을 때 존에서 멀리 벗어난 볼은 포수가 놓칠 수 있어요. 벗어난 정도에 따라 확률이 커지고 최대 20%예요. 폭투가 나면 공이 포수 뒤로 빠지고 굴러가요. 포수(수비)가 공을 주워 오는 동안 주자는 직접(또는 AI가) 진루할지 정해요 (볼카운트는 볼 +1)
   <h3>견제 · 인필드 플라이</h3>수비 투수는 투구 전에 견제 버튼(Z·X·C)으로 1·2·3루에 던져요. 도루하려고 리드를 크게 잡은 주자는 아웃될 확률이 높고, 한 타자에게 세 번째 견제까지 못 잡으면 보크(주자 진루)예요. 도루를 잡으려는 포수의 송구는 50% 빨라요<br><b>리드</b>: 1루·2루·3루 주자는 베이스에서 다음 베이스 쪽으로 몇 걸음 떨어져 서요. 리드는 자동으로 잡혀요. 보통은 기본 리드를 잡고, 빠른 주자는 큰 리드를 잡을 때가 있고, 도루 준비 중에는 항상 큰 리드를 잡아요. 리드가 클수록 도루와 진루에 유리하지만 견제사 위험이 커져요. 빠른 주자는 잘 안 잡혀요. 베이스를 떠난 주자는 뜬공이 잡히면 되돌아가야 하고, 리드 중에 태그되면 아웃이에요<br>투구 전에 고의사구 버튼(I)을 누르면 공을 던지지 않고 타자를 1루로 보내요(주자는 밀리는 만큼만 진루). AI 감독도 마지막 이닝에 1루가 비고 득점권 주자가 있을 때 강타자를 거를 때가 있어요<br>무사·1사에 주자 1·2루 또는 만루일 때 내야로 뜬 평범한 뜬공은 잡든 못 잡든 타자가 아웃이고, 주자는 밀려 뛰지 않아요 (공이 떨어지면 태그)<h3>도루</h3>투구 전에 도루 버튼(R)을 누르면 1·2루 주자가 투구와 함께 출발해요. 타자가 치면 히트 앤드 런, 못 치면 포수가 던지는 도루 플레이가 돼요. 수비는 2·3 버튼으로 송구하고 주자를 태그해요<h3>아웃</h3><b>포스 아웃</b> 밀려서 뛰는 주자(타자주자 포함)는 공을 든 야수가 다음 베이스를 밟으면 아웃 · 공이 외야에 갔다 와도 같아요<br><b>태그 아웃</b> 밀리지 않는 주자(앞 주자가 아웃돼 포스가 풀린 뒤, 이미 베이스에 도착한 뒤, 태그업 진루, 타자주자의 2루행 등)는 몸을 태그해야 아웃 · 베이스만 밟는 건 안 돼요<br><b>귀루 아웃</b> 뜬공이 잡히면 포스가 사라지고, 되돌아가는 주자는 떠난 베이스를 밟거나 태그하면 아웃<br>3아웃째가 포스 아웃이면 그 플레이에서 들어온 점수는 인정 안 되고, 태그·귀루 아웃이면 그 전에 들어온 점수는 인정</div>
   <button class="s" data-a="back">뒤로</button>`)}
 function pickLevel(){
@@ -2333,10 +2357,22 @@ function streakHTML(){const a=achLoad();if(!a.bestStreak)return'';return `<p sty
 function achAwardHTML(items){return items.length?`<div style="width:min(360px,95%);padding:10px;background:rgba(255,202,40,.15);border:1px solid rgba(255,202,40,.5);border-radius:12px"><b style="color:#ffe082">🎉 업적 달성!</b>${items.map(x=>`<div style="margin-top:5px">${x.icon} <b>${x.name}</b> <small>— ${x.desc}</small></div>`).join('')}</div>`:''}
 function achievementsScreen(){const a=achLoad(),unlocked=a.unlocked||[];setUI(`<h1>🏅 업적</h1><p>${unlocked.length} / ${ACHIEVEMENTS.length}개 달성</p><p style="margin:2px 0">🔥 현재 <b>${a.streak||0}</b>연승 · 🏅 최고 <b>${a.bestStreak||0}</b>연승 · ${a.wins||0}승 ${a.draws||0}무 ${a.losses||0}패</p><div style="width:min(380px,96%);max-height:58vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px">${ACHIEVEMENTS.map(x=>{const yes=unlocked.includes(x.id),v=x.key?a[x.key]||0:yes?1:0;return `<div style="padding:11px 7px;border-radius:12px;background:${yes?'rgba(255,202,40,.18)':'rgba(255,255,255,.07)'};border:1px solid ${yes?'rgba(255,202,40,.55)':'rgba(255,255,255,.12)'};opacity:${yes?1:.7}"><div style="font-size:25px">${yes?x.icon:'🔒'}</div><b>${x.name}</b><div style="font-size:11px;opacity:.8;margin-top:4px">${x.desc}</div><small style="color:${yes?'#ffe082':'#b0bec5'}">${yes?'달성 완료':x.key?`${Math.min(v,x.goal)} / ${x.goal}`:'미달성'}</small></div>`}).join('')}</div><p class="dim">업적은 현재 브라우저에 저장돼요.</p><button class="s" data-a="back">홈으로</button>`)}
 
+const HRB_KEY='db_hr_board';
+const hrBoard=()=>{try{const a=JSON.parse(localStorage.getItem(HRB_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
+function hrBoardSave(D){                                    // 홈런레이스 기록 누적 (지우지 않는 한 계속 남음)
+  try{const b=roster(D.team).bat[D.bi],a=hrBoard();
+    a.push({n:b.n,t:TEAMS[D.team][1],hr:D.hr,dist:D.dist,max:D.max,ts:Date.now()});
+    a.sort((x,y)=>y.hr-x.hr||y.dist-x.dist||y.max-x.max);
+    localStorage.setItem(HRB_KEY,JSON.stringify(a.slice(0,100)))}catch(e){}}
+function hrBoardUI(){
+  mode='pick';S=null;
+  const a=hrBoard().slice(0,30),r=a.length?`<div class="rlist">${a.map((e,i)=>`<div class="rr"><i>${i+1}</i><b>${e.n}<small style="opacity:.6;font-weight:normal"> ${e.t}</small></b><em>${e.hr}홈런</em><span style="margin-left:auto;font-size:12px;opacity:.8">최장 ${e.max}m · 합계 ${e.dist}m</span></div>`).join('')}</div>`:'<p>아직 기록이 없어요. 홈런레이스를 한 번 하면 여기에 쌓여요.</p>';
+  setUI(`<h1>🏅 홈런레이스 순위</h1><p>이 브라우저에 저장되는 기록이에요 · 최고 30개</p>${r}
+  <button class="s" data-a="hr">🏆 홈런레이스 하러 가기</button><button class="s" data-a="back">홈으로</button><p class="dim">기록은 자동으로 지워지지 않아요</p>`)}
 const hrBest=()=>{try{return JSON.parse(localStorage.getItem(HR_KEY)||'null')||{hr:0,dist:0,max:0}}catch(e){return{hr:0,dist:0,max:0}}};
 function hrPickTeam(){
   mode='pick';S=null;
-  setUI(`<h1>🏆 홈런레이스</h1><p>팀을 고르고 타자를 정해요 · 아웃 ${HR_OUTS}개</p><div class="teams">${TEAMS.map((t,i)=>`<button data-a="hrteam" data-id="${i}" style="background:${t[2]}">${t[0]}</button>`).join('')}</div><button class="s" data-a="back">뒤로</button>`)}
+  setUI(`<h1>🏆 홈런레이스</h1><p>팀을 고르고 타자를 정해요 · 아웃 ${HR_OUTS}개</p><div class="teams">${TEAMS.map((t,i)=>`<button data-a="hrteam" data-id="${i}" style="background:${t[2]}">${t[0]}</button>`).join('')}</div><button class="s" data-a="hrboard">🏅 순위표 보기</button><button class="s" data-a="back">뒤로</button>`)}
 function hrPickBatter(team){
   mode='pick';S=null;
   const R=roster(team).bat;
@@ -2386,11 +2422,12 @@ function derbyEnd(){
   const D=S.hr,earned=freshResult?achRecordDerby(D):[],pb=hrBest(),nb=D.hr>pb.hr||(D.hr===pb.hr&&D.dist>pb.dist);
   if(nb){try{localStorage.setItem(HR_KEY,JSON.stringify({hr:D.hr,dist:D.dist,max:D.max}))}catch(e){}}
   const b=roster(D.team).bat[D.bi];
+  if(freshResult)hrBoardSave(D);
   setUI(`<h1>🏆 결과</h1><p>${TEAMS[D.team][1]} ${b.n}</p><div class="hrbig">${D.hr}<small style="font-size:22px"> 홈런</small></div>
   <p>최장 ${D.max}m · 비거리 합계 ${D.dist}m · 스윙 ${D.swings}번${D.best>1?' · 최다 '+D.best+'연속':''}</p>
   ${D.list.length?`<p style="font-size:13px;opacity:.85">${D.list.map((v,i)=>(i+1)+'. '+v+'m').join(' · ')}</p>`:''}
   <p class="best">${nb?'🎉 최고 기록 경신!':'🏆 최고 기록 '+pb.hr+'홈런 · '+pb.dist+'m'}</p>${achAwardHTML(earned)}
-  <button data-a="hrgo">🔄 다시 하기</button><button data-a="share">📤 기록 공유</button><button class="s" data-a="hr">👤 선수 바꾸기</button><button class="s" data-a="back">홈으로</button><p id="shnote"></p>`);
+  <button data-a="hrgo">🔄 다시 하기</button><button data-a="share">📤 기록 공유</button><button class="s" data-a="hrboard">🏅 순위표</button><button class="s" data-a="hr">👤 선수 바꾸기</button><button class="s" data-a="back">홈으로</button><p id="shnote"></p>`);
   ov.classList.add('end');if(nb)ov.classList.add('win')}
 
 function start(m,teams,max){if(net)net.rankSubmitted=false;mode=m;S=newState();spd=null;spdId=-1;if(max)S.max=max;S.team=teams;
@@ -2519,7 +2556,7 @@ const HUB='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-hub';
 const LD={peer:null,hub:false,conn:null,ok:false,rooms:new Map(),list:[],retry:0};
 const CODE_RE=/^\d{4}$/;
 const MAXSPEC=4;                                   // 방 하나당 최대 관전 인원
-const SPEC_FWD={lobby:1,bye:1};
+const SPEC_FWD={lobby:1,bye:1,chat:1};
 function slimSnap(x){const e=()=>({b:{},p:{},seq:[],ph:[]});return Object.assign({},x,{stat:[e(),e()],hl:[],resp:[{},{}],pi:[{},{}]})}   // 관전자에게는 경기 중 필요 없는 기록을 빼고 보냄               // 방장이 관전자에게도 보내는 메시지
 function ldRooms(){const now=Date.now();for(const[k,r]of LD.rooms)if(now-r.ts>12000)LD.rooms.delete(k);
   return[...LD.rooms.values()].map(r=>({code:r.code,full:r.full,live:r.live,spec:r.spec,age:now-r.since}))}
@@ -2640,7 +2677,7 @@ function connect(code,host){
   const id='dragonbaseball-'+VERSION.replace(/\./g,'-')+'-'+code,   // 같은 버전끼리만 연결
     peer=mkPeer(host?id:undefined);
   const n=net={peer,id,conn:null,host,code,key:host?null:genCode()+genCode(),picks:[null,null],myPick:null,opened:false,joined:false,down:false,peerAway:false,last:0,
-    send(d){if(this.spec)return;
+    send(d){if(this.spec&&!(d&&d.t==='chat'))return;
       const dc=this.conn&&this.conn.dataChannel,jam=dc&&dc.bufferedAmount>16384&&d&&(d.t==='i'||(d.t==='s'&&d.slim));   // 보내는 줄이 밀려 있으면 곧 낡아질 상태·입력은 건너뜀 (쌓여서 몇 초씩 멈추는 것 방지)
       if(this.conn&&this.conn.open&&!jam)try{this.conn.send(d)}catch(e){}
       if(this.specs&&this.specs.length&&d){
@@ -2668,6 +2705,11 @@ function connect(code,host){
         (n.specs||(n.specs=[])).push(c);
         try{c.send(S&&mode==='online'?{t:'s',s:snapshot()}:{t:'lobby',picks:n.picks,inn:inns,nickname:DB.profile?.nickname||'방장'})}catch(e){}
         if(mode==='lobby')lobby();ldAnnounce()});
+      c.on('data',d=>{if(!d||d.t!=='chat')return;const m=String(d.m||'').slice(0,60);if(!m)return;
+        const nm=String((c.metadata&&c.metadata.nickname)||'관전자').slice(0,20);
+        chatFrom('👀 '+nm,m);
+        try{if(n.conn&&n.conn.open)n.conn.send({t:'chat',m,from:'👀 '+nm})}catch(e){}
+        for(const o of n.specs)if(o!==c&&o.open)try{o.send({t:'chat',m,from:'👀 '+nm})}catch(e){}});
       const rm=()=>{if(n.specs){const i=n.specs.indexOf(c);if(i>=0)n.specs.splice(i,1)}if(net===n){if(mode==='lobby')lobby();ldAnnounce()}};
       c.on('close',rm);c.on('error',rm);return}
     // 처음 들어온 친구, 또는 같은 친구의 재접속만 받음
@@ -2690,7 +2732,7 @@ function spectate(code){
   const dialS=()=>{
     if(net!==n||n.joined)return;
     if(n.conn&&!n.conn.open)try{n.conn.close()}catch(e){}
-    const c=peer.connect(id,{metadata:{spec:true},reliable:true});n.conn=c;n.tried=Date.now();
+    const c=peer.connect(id,{metadata:{spec:true,nickname:(DB.profile&&DB.profile.nickname)||'관전자'},reliable:true});n.conn=c;n.tried=Date.now();
     c.on('open',()=>{if(net!==n||n.joined||n.conn!==c){try{c.close()}catch(e){}return}n.joined=true;mode='specwait';specWait()});
     c.on('data',d=>{if(net===n&&n.conn===c)specData(d)});
     c.on('close',()=>{if(net===n&&n.conn===c&&n.joined)lost('방장과의 연결이 끊겼어요.')})};
@@ -2714,7 +2756,10 @@ function onData(d){
   if(d.t==='bye'){if(!(S&&S.over)){const ff=forfeitWin();lost(ff?'상대가 나가서 몰수승 처리됐어요.':'상대가 나갔어요.')}else{net.left=true;if(overShown)showEnd()}return}
   if(d.t==='again'){net.peerAgain=true;if(net.host)againGo();if(S&&S.ph==='over'&&overShown)showEnd();return}
   if(d.t==='hb'){net.peerAway=!!d.away;return}
-  if(d.t==='chat'){const m=String(d.m||'').slice(0,60);if(m)chatAdd(false,m);return}
+  if(d.t==='chat'){const m=String(d.m||'').slice(0,60);if(!m)return;
+    if(d.from)chatFrom(String(d.from).slice(0,20),m);else chatAdd(false,m);
+    if(net.host&&!d.from)relayChat(m,chatName(false).replace('(나)',''));
+    return}
   if(net.host){
     if(d.t==='team'){if(mode==='lobby'&&Number.isInteger(d.id)&&TEAMS[d.id]){net.opponentId=typeof d.uid==='string'&&/^[0-9a-f-]{36}$/i.test(d.uid)?d.uid:null;net.opponentNickname=String(d.nickname||'상대').slice(0,12);net.lu1=validLU(d.lu)?d.lu:null;if(d.id!==net.picks[0])net.picks[1]=d.id;lobbySync()}}
     else if(d.t==='i'){if(d.q!=null){if(d.q<(net.iq||0))return;net.iq=d.q}IN[1].x=clamp(+d.x||0,-1,1);IN[1].y=clamp(+d.y||0,-1,1)}
@@ -2765,6 +2810,7 @@ ov.addEventListener('click',e=>{
   else if(k==='hrteam')hrPickBatter(+a.dataset.id);
   else if(k==='hrbat')startDerby(+a.dataset.team,+a.dataset.id);
   else if(k==='hrgo')startDerby(lastDerby.team,lastDerby.bi);
+  else if(k==='hrboard')hrBoardUI();
   else if(k==='tutgo')tutGo();
   else if(k==='tutquit')tutExit(true,false);
   else if(k==='tutplay')tutExit(true,true);
