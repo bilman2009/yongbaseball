@@ -1966,7 +1966,9 @@ async function dbSaveNick(){
     DB.profile=q.data;menu('⚾ '+nick+'로 시작해 보자!');
   }catch(e){console.error('닉네임 저장:',e);dbMsg('저장 실패: '+(e?.message||String(e)))}
 }
-function dbProfileLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.rating}점</b></div>`}
+const isMe=id=>!!(DB.user&&id&&id===DB.user.id);
+const meStyle="background:linear-gradient(90deg,rgba(255,202,40,.32),rgba(255,202,40,.10));border:2px solid #ffca28;box-shadow:0 0 12px rgba(255,202,40,.4)";
+function dbProfileLine(p,rank){const me=isMe(p.id);return `<div data-a="dbprofile" data-id="${escHtml(p.id)}" style="cursor:pointer;"display:flex;align-items:center;gap:8px;padding:9px 10px;${me?meStyle:'background:rgba(255,255,255,.09)'};border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b>${me?' <small style="color:#111;background:#ffca28;border-radius:6px;padding:1px 5px;font-weight:700">나</small>':''}<small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.rating}점</b></div>`}
 function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dbWeekStart(offset=0){
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
@@ -1981,7 +1983,7 @@ async function dbGetWeeklyRows(week,ids=null){
   if(ids)q=q.in('user_id',ids);
   return await q;
 }
-function dbWeeklyLine(p,rank){return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,.09);border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b><small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.points}점</b></div>`}
+function dbWeeklyLine(p,rank){const me=isMe(p.user_id);return `<div data-a="dbprofile" data-id="${escHtml(p.user_id)}" style="display:flex;align-items:center;gap:8px;padding:9px 10px;${me?meStyle:'background:rgba(255,255,255,.09)'};border-radius:10px;text-align:left"><b style="width:28px;color:#ffca28">${rank}</b><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.nickname)}</b>${me?' <small style="color:#111;background:#ffca28;border-radius:6px;padding:1px 5px;font-weight:700">나</small>':''}<small style="display:block;opacity:.7">${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기</small></span><b style="color:#ffe082">${p.points}점</b></div>`}
 async function dbWeeklyWelcome(force){
   if((DB.weeklyWelcomeShown&&!force)||!DB.ready||!DB.profile)return;
   DB.weeklyWelcomeShown=true;
@@ -2049,11 +2051,20 @@ async function dbFeedbackReply(id){
   if(r.error){dbMsg('답변하지 못했어: '+r.error.message);return}
   await dbFeedbackLoad();
 }
-async function dbLeaderboard(tab='weekly'){
-  if(tab==='weekly'){if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}return dbWeeklyWelcome(true)}   // 주간 랭킹 버튼: 먼저 지난주·이번 주 순위 화면
-  if(tab==='weeklylist')tab='weekly';
-  if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}DB.rankTab=tab;
-  setUI(`<h1>🏆 랭킹</h1><p>${escHtml(DB.profile.nickname)} · ${DB.profile.rating}점</p><div style="display:flex;gap:6px;width:min(380px,96%)"><button data-a="dbrank" data-id="all" class="${tab==='all'?'':'s'}" style="width:100%;font-size:13px">전체</button><button data-a="dbrank" data-id="weekly" class="${tab==='weekly'?'':'s'}" style="width:100%;font-size:13px">주간</button><button data-a="dbrank" data-id="friends" class="${tab==='friends'?'':'s'}" style="width:100%;font-size:13px">친구</button></div><button class="s" data-a="back">홈으로</button><div id="dbranklist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div><button class="s" data-a="dbfriends">👥 친구 관리</button>`);
+async function dbLeaderboard(tab='all'){
+  DB.rankTab=tab;
+  if(tab!=='hr'){if(!DB.ready){const ok=await dbBoot();if(!ok)return}if(!DB.profile){nicknameScreen();return}}
+  const tabs=[['all','전체'],['weekly','주간'],['friends','친구'],['hr','홈런레이스']];
+  setUI(`<h1>🏅 순위표</h1><p>${DB.profile?escHtml(DB.profile.nickname)+' · '+DB.profile.rating+'점':'홈런레이스 기록'}</p>
+  <div style="display:flex;gap:5px;width:min(390px,96%)">${tabs.map(([k,l])=>`<button data-a="dbrank" data-id="${k}" class="${tab===k?'':'s'}" style="width:100%;font-size:12px;padding:10px 2px">${l}</button>`).join('')}</div>
+  <div id="dbranklist" style="width:min(380px,96%);display:flex;flex-direction:column;gap:7px"><p class="dim">불러오는 중…</p></div>
+  ${tab==='hr'?'<button class="s" data-a="hr">🏆 홈런레이스 하러 가기</button>':''}
+  ${tab==='friends'?'<button class="s" data-a="dbfriends">👥 친구 관리</button>':''}
+  <button class="s" data-a="back">홈으로</button>`);
+  if(tab==='hr'){
+    const a=hrBoard().slice(0,30),el=document.getElementById('dbranklist');if(!el)return;
+    el.innerHTML=a.length?a.map((e,i)=>{const me=!!(e.nick&&DB.profile&&e.nick===DB.profile.nickname);return `<div class="rr" style="${me?meStyle:''}"><i>${i+1}</i><b>${escHtml(e.n)}<small style="opacity:.6;font-weight:normal"> ${escHtml(e.t||'')}</small>${me?' <small style="color:#111;background:#ffca28;border-radius:6px;padding:1px 5px;font-weight:700">나</small>':''}</b><em>${e.hr}홈런</em><span style="margin-left:auto;font-size:12px;opacity:.8">최장 ${e.max}m</span></div>`}).join(''):'<p class="dim">아직 홈런레이스 기록이 없어요. 한 번 하면 여기에 쌓여요.</p>';
+    return}
   let ids=null;
   if(tab==='friends'){
     const f=await dbClient.from('friend_requests').select('sender_id,receiver_id').eq('status','accepted').or(`sender_id.eq.${DB.user.id},receiver_id.eq.${DB.user.id}`);
@@ -2077,6 +2088,28 @@ async function dbRefreshProfile(){
   const q=await dbClient.from('profiles').select('*').eq('id',DB.user.id).maybeSingle();
   if(!q.error&&q.data)DB.profile=q.data;
 }
+function dbTitles(p){                                   // 서버 기록으로 만드는 칭호 목록
+  const g=p.games||0,w=p.wins||0,rt=p.rating||0,rate=g?w/g:0;
+  const T=[['첫 승',w>=1],['10승',w>=10],['30승',w>=30],['50승',w>=50],
+    ['50경기',g>=50],['100경기',g>=100],['200경기',g>=200],,['승률 6할',g>=10&&rate>=.6],['승률 7할',g>=20&&rate>=.7],
+    ['레이팅 1000',rt>=1000],['레이팅 1200',rt>=1200],['레이팅 1500',rt>=1500]];
+  return T.map(([n,ok])=>({n,ok}))}
+async function dbProfileView(id){
+  let p=null;
+  if(id&&dbClient&&DB.ready){const r=await dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').eq('id',id).maybeSingle();if(!r.error)p=r.data}
+  const me=!!(p&&isMe(p.id)),nick=p?p.nickname:(DB.profile?DB.profile.nickname:'나');
+  const a=achLoad(),un=a.unlocked||[];
+  // 칭호 한 목록: 기기 칭호 + 서버 기록 칭호
+  const items=[];
+  if(me)for(const x of ACHIEVEMENTS)items.push({ic:x.icon,n:x.name,ok:un.includes(x.id)});
+  if(p)for(const x of dbTitles(p))items.push({ic:'🏅',n:x.n,ok:x.ok});
+  const got=items.filter(x=>x.ok).length;
+  setUI(`<h1>👤 ${escHtml(nick)}${me?' <small style="color:#ffca28;font-size:15px">나</small>':''}</h1>
+  ${p?`<p>${p.rating}점 · ${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기${p.games?' · 승률 '+(Math.round(p.wins/p.games*1000)/10)+'%':''}</p>`:'<p class="dim">프로필을 불러오지 못했어요.</p>'}
+  <h3>🏅 칭호 ${got} / ${items.length}</h3>
+  <div style="width:min(380px,96%);display:grid;grid-template-columns:1fr 1fr;gap:7px">${items.length?items.map(x=>`<div style="padding:9px 10px;border-radius:10px;text-align:left;${x.ok?'background:rgba(255,202,40,.18);border:1px solid #ffca28':'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);opacity:.55'}"><b style="font-size:13px">${x.ok?x.ic:'🔒'} ${x.n}</b></div>`).join(''):'<p class="dim">칭호 정보가 없어요.</p>'}</div>
+  <button class="s" data-a="dbrank" data-id="${DB.rankTab||'all'}">← 순위표로</button><button class="s" data-a="back">홈으로</button>`)}
+
 async function dbFriends(){
   if(!DB.ready||!DB.profile){nicknameScreen();return}
   setUI(`<h1>👥 친구 관리</h1><p>친구의 정확한 닉네임으로 검색해서 신청해.</p><input id="dbfriendnick" maxlength="12" placeholder="친구 닉네임" style="width:min(280px,85%);box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #aaa;font-size:17px;text-align:center"><button data-a="dbfriendadd">친구 신청</button><p id="dbmsg" class="dim"></p><div id="dbfriendlist" style="width:min(360px,95%);display:flex;flex-direction:column;gap:7px"><p class="dim">친구 목록 불러오는 중…</p></div><button class="s" data-a="dbrank" data-id="friends">친구 랭킹 보기</button><button class="s" data-a="back">홈으로</button>`);
@@ -2158,10 +2191,10 @@ function playMenu(){
   ov.classList.add('home')}
 function menu(msg){
   mode='menu';S=null;TUT=null;
-  setUI(`<div class="logo"><div class="ball"></div><div class="title">DRAGON<small>BASEBALL</small></div></div>
+  setUI(`<button data-a="myprofile" style="position:fixed;left:8px;top:8px;z-index:40;display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid rgba(255,202,40,.6);border-radius:12px;background:rgba(14,32,22,.85);color:#fff;font-size:12px;max-width:44vw"><span style="font-size:16px">👤</span><span style="text-align:left;min-width:0;overflow:hidden"><b style="display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(DB.profile?DB.profile.nickname:'게스트')}</b><small style="opacity:.75">${DB.profile?DB.profile.rating+'점 · 🏅'+(achLoad().unlocked||[]).length:'로그인 전'}</small></span></button><div class="logo"><div class="ball"></div><div class="title">DRAGON<small>BASEBALL</small></div></div>
   <div class="chips"><span>⚾ 던지고</span><span>🏏 치고</span><span>🧤 직접 수비</span></div>
   <div class="menu">${tutDone()?'':'<button class="big" data-a="tut" style="background:linear-gradient(#81c784,#388e3c);color:#fff;box-shadow:0 4px 0 #1b5e20,0 8px 14px rgba(0,0,0,.35)">🎓 튜토리얼 (처음이라면!)</button>'}<button class="big" data-a="play">▶ 게임 시작</button>
-  <div class="three"><button class="s" data-a="dbrank" data-id="weekly">🏆 주간 랭킹</button><button class="s" data-a="dbfriends">👥 친구</button></div><div class="three"><button class="s" data-a="dbfeedback">💬 의견함</button></div><div class="three"><button class="s" data-a="achievements">🏅 업적</button><button class="s" data-a="dbnickedit">✏️ 닉네임 변경</button></div>
+  <div class="three"><button class="s" data-a="dbrank" data-id="all">🏅 순위표</button><button class="s" data-a="dbfriends">👥 친구</button></div><div class="three"><button class="s" data-a="dbfeedback">💬 의견함</button></div><div class="three"><button class="s" data-a="dbnickedit">✏️ 닉네임 변경</button></div>
   <div class="three"><button class="s" data-a="roster">📋 선수단</button><button class="s" data-a="rules">📖 규칙</button><button class="s" data-a="sound">🔊 소리</button></div>${tutDone()?'<div class="three"><button class="s" data-a="tut">🎓 튜토리얼 다시 보기</button></div>':''}</div>
   <p class="tag">방 목록에서 골라 바로 대전! 10개 구단 선택</p>
   <p id="note" class="best">${msg||'🏆 한 경기 최다 득점 '+best+'점'}</p><p style="font-size:12px;opacity:.5">v${VERSION}</p>`);
@@ -2354,14 +2387,14 @@ function achRecordGame(m,o){
 }
 function achRecordDerby(d){const a=achLoad();a.derbies++;a.bestHr=Math.max(a.bestHr,d.hr);a.bestDist=Math.max(a.bestDist,d.dist);const before=a.unlocked.slice();for(const x of ACHIEVEMENTS){if(x.key&&a[x.key]>=x.goal&&!a.unlocked.includes(x.id))a.unlocked.push(x.id)}achSave(a);return a.unlocked.filter(x=>!before.includes(x)).map(id=>ACHIEVEMENTS.find(x=>x.id===id)).filter(Boolean)}
 function streakHTML(){const a=achLoad();if(!a.bestStreak)return'';return `<p style="margin:4px 0">${a.streak>=2?'🔥 <b style="color:#ffca28">'+a.streak+'연승 중!</b>':'현재 '+a.streak+'연승'} <small style="opacity:.8">· 최고 ${a.bestStreak}연승</small></p>`}
-function achAwardHTML(items){return items.length?`<div style="width:min(360px,95%);padding:10px;background:rgba(255,202,40,.15);border:1px solid rgba(255,202,40,.5);border-radius:12px"><b style="color:#ffe082">🎉 업적 달성!</b>${items.map(x=>`<div style="margin-top:5px">${x.icon} <b>${x.name}</b> <small>— ${x.desc}</small></div>`).join('')}</div>`:''}
-function achievementsScreen(){const a=achLoad(),unlocked=a.unlocked||[];setUI(`<h1>🏅 업적</h1><p>${unlocked.length} / ${ACHIEVEMENTS.length}개 달성</p><p style="margin:2px 0">🔥 현재 <b>${a.streak||0}</b>연승 · 🏅 최고 <b>${a.bestStreak||0}</b>연승 · ${a.wins||0}승 ${a.draws||0}무 ${a.losses||0}패</p><div style="width:min(380px,96%);max-height:58vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px">${ACHIEVEMENTS.map(x=>{const yes=unlocked.includes(x.id),v=x.key?a[x.key]||0:yes?1:0;return `<div style="padding:11px 7px;border-radius:12px;background:${yes?'rgba(255,202,40,.18)':'rgba(255,255,255,.07)'};border:1px solid ${yes?'rgba(255,202,40,.55)':'rgba(255,255,255,.12)'};opacity:${yes?1:.7}"><div style="font-size:25px">${yes?x.icon:'🔒'}</div><b>${x.name}</b><div style="font-size:11px;opacity:.8;margin-top:4px">${x.desc}</div><small style="color:${yes?'#ffe082':'#b0bec5'}">${yes?'달성 완료':x.key?`${Math.min(v,x.goal)} / ${x.goal}`:'미달성'}</small></div>`}).join('')}</div><p class="dim">업적은 현재 브라우저에 저장돼요.</p><button class="s" data-a="back">홈으로</button>`)}
+function achAwardHTML(items){return items.length?`<div style="width:min(360px,95%);padding:10px;background:rgba(255,202,40,.15);border:1px solid rgba(255,202,40,.5);border-radius:12px"><b style="color:#ffe082">🎉 칭호 획득!</b>${items.map(x=>`<div style="margin-top:5px">${x.icon} <b>${x.name}</b> <small>— ${x.desc}</small></div>`).join('')}</div>`:''}
+function achievementsScreen(){const a=achLoad(),unlocked=a.unlocked||[];setUI(`<h1>🏅 칭호</h1><p>${unlocked.length} / ${ACHIEVEMENTS.length}개 달성</p><p style="margin:2px 0">🔥 현재 <b>${a.streak||0}</b>연승 · 🏅 최고 <b>${a.bestStreak||0}</b>연승 · ${a.wins||0}승 ${a.draws||0}무 ${a.losses||0}패</p><div style="width:min(380px,96%);max-height:58vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px">${ACHIEVEMENTS.map(x=>{const yes=unlocked.includes(x.id),v=x.key?a[x.key]||0:yes?1:0;return `<div style="padding:11px 7px;border-radius:12px;background:${yes?'rgba(255,202,40,.18)':'rgba(255,255,255,.07)'};border:1px solid ${yes?'rgba(255,202,40,.55)':'rgba(255,255,255,.12)'};opacity:${yes?1:.7}"><div style="font-size:25px">${yes?x.icon:'🔒'}</div><b>${x.name}</b><div style="font-size:11px;opacity:.8;margin-top:4px">${x.desc}</div><small style="color:${yes?'#ffe082':'#b0bec5'}">${yes?'달성 완료':x.key?`${Math.min(v,x.goal)} / ${x.goal}`:'미달성'}</small></div>`}).join('')}</div><p class="dim">칭호는 현재 브라우저에 저장돼요.</p><button class="s" data-a="back">홈으로</button>`)}
 
 const HRB_KEY='db_hr_board';
 const hrBoard=()=>{try{const a=JSON.parse(localStorage.getItem(HRB_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
 function hrBoardSave(D){                                    // 홈런레이스 기록 누적 (지우지 않는 한 계속 남음)
   try{const b=roster(D.team).bat[D.bi],a=hrBoard();
-    a.push({n:b.n,t:TEAMS[D.team][1],hr:D.hr,dist:D.dist,max:D.max,ts:Date.now()});
+    a.push({n:b.n,t:TEAMS[D.team][1],hr:D.hr,dist:D.dist,max:D.max,nick:DB.profile?DB.profile.nickname:'',ts:Date.now()});
     a.sort((x,y)=>y.hr-x.hr||y.dist-x.dist||y.max-x.max);
     localStorage.setItem(HRB_KEY,JSON.stringify(a.slice(0,100)))}catch(e){}}
 function hrBoardUI(){
@@ -2793,7 +2826,9 @@ ov.addEventListener('click',e=>{
   else if(k==='dbnickedit'){dbRenameScreen()}
   else if(k==='dbnickupdate'){dbUpdateNick()}
   else if(k==='dbretry'){DB.ready=false;DB.booting=false;DB.bootPromise=null;dbBoot()}
-  else if(k==='dbrank'){dbLeaderboard(a.dataset.id||'all')}
+  else if(k==='dbprofile'){dbProfileView(a.dataset.id)}
+  else if(k==='myprofile'){dbProfileView(DB.user&&DB.user.id)}
+  else if(k==='dbrank'){const tb=a.dataset.id||'all';dbLeaderboard(tb==='weeklylist'?'weekly':tb)}
   else if(k==='achievements'){achievementsScreen()}
   else if(k==='dbfriends'){dbFriends()}
   else if(k==='dbfeedback'){dbFeedback()}
