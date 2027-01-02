@@ -2091,24 +2091,42 @@ async function dbRefreshProfile(){
 function dbTitles(p){                                   // 서버 기록으로 만드는 칭호 목록
   const g=p.games||0,w=p.wins||0,rt=p.rating||0,rate=g?w/g:0;
   const T=[['첫 승',w>=1],['10승',w>=10],['30승',w>=30],['50승',w>=50],
-    ['50경기',g>=50],['100경기',g>=100],['200경기',g>=200],,['승률 6할',g>=10&&rate>=.6],['승률 7할',g>=20&&rate>=.7],
+    ['50경기',g>=50],['100경기',g>=100],['200경기',g>=200],['승률 6할',g>=20&&rate>=.6],['승률 7할',g>=20&&rate>=.7],
     ['레이팅 1000',rt>=1000],['레이팅 1200',rt>=1200],['레이팅 1500',rt>=1500]];
   return T.map(([n,ok])=>({n,ok}))}
 async function dbProfileView(id){
-  let p=null;
-  if(id&&dbClient&&DB.ready){const r=await dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').eq('id',id).maybeSingle();if(!r.error)p=r.data}
-  const me=!!(p&&isMe(p.id)),nick=p?p.nickname:(DB.profile?DB.profile.nickname:'나');
+  if(!id&&DB.user)id=DB.user.id;else if(!id&&DB.profile)id=DB.profile.id;
+  if(!DB.ready)try{await dbBoot()}catch(e){}
+  const me=!id||!!((DB.user&&id===DB.user.id)||(DB.profile&&id===DB.profile.id));
+  let p=(me&&DB.profile)?DB.profile:null;
+  if(id&&dbClient&&DB.ready){const r=await dbClient.from('profiles').select('id,nickname,rating,wins,losses,draws,games').eq('id',id).maybeSingle();if(!r.error&&r.data)p=r.data}
+  const nick=p?p.nickname:(DB.profile?DB.profile.nickname:'나');
   const a=achLoad(),un=a.unlocked||[];
-  // 칭호 한 목록: 기기 칭호 + 서버 기록 칭호
   const items=[];
   if(me)for(const x of ACHIEVEMENTS)items.push({ic:x.icon,n:x.name,ok:un.includes(x.id)});
   if(p)for(const x of dbTitles(p))items.push({ic:'🏅',n:x.n,ok:x.ok});
-  const got=items.filter(x=>x.ok).length;
-  setUI(`<h1>👤 ${escHtml(nick)}${me?' <small style="color:#ffca28;font-size:15px">나</small>':''}</h1>
-  ${p?`<p>${p.rating}점 · ${p.wins}승 ${p.losses}패 ${p.draws}무 · ${p.games}경기${p.games?' · 승률 '+(Math.round(p.wins/p.games*1000)/10)+'%':''}</p>`:'<p class="dim">프로필을 불러오지 못했어요.</p>'}
-  <h3>🏅 칭호 ${got} / ${items.length}</h3>
-  <div style="width:min(380px,96%);display:grid;grid-template-columns:1fr 1fr;gap:7px">${items.length?items.map(x=>`<div style="padding:9px 10px;border-radius:10px;text-align:left;${x.ok?'background:rgba(255,202,40,.18);border:1px solid #ffca28':'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);opacity:.55'}"><b style="font-size:13px">${x.ok?x.ic:'🔒'} ${x.n}</b></div>`).join(''):'<p class="dim">칭호 정보가 없어요.</p>'}</div>
-  <button class="s" data-a="dbrank" data-id="${DB.rankTab||'all'}">← 순위표로</button><button class="s" data-a="back">홈으로</button>`)}
+  const got=items.filter(x=>x.ok).length,pct=items.length?Math.round(got/items.length*100):0;
+  const rate=p&&p.games?Math.round(p.wins/p.games*1000)/10:0;
+  const stat=(v,l)=>`<div style="flex:1;text-align:center"><b style="display:block;font-size:19px;color:#ffe082">${v}</b><small style="opacity:.65;font-size:11px">${l}</small></div>`;
+  setUI(`<div style="width:min(380px,96%);margin-top:4px;padding:16px 14px;border-radius:18px;background:linear-gradient(160deg,rgba(255,202,40,.16),rgba(255,255,255,.05));border:1px solid rgba(255,202,40,.35);box-shadow:0 8px 22px rgba(0,0,0,.25)">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;background:radial-gradient(circle at 30% 25%,#ffe082,#f9a825);color:#2b1b00">${me?'👤':'🧢'}</div>
+      <div style="flex:1;min-width:0;text-align:left">
+        <b style="display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(nick)}</b>
+        <small style="opacity:.75">${me?'내 프로필':'상대 프로필'}</small>
+      </div>
+      <div style="text-align:right"><b style="font-size:20px;color:#ffca28">${p?p.rating:'-'}</b><small style="display:block;font-size:10px;opacity:.6">레이팅</small></div>
+    </div>
+    <div style="display:flex;margin-top:14px;padding:10px 0;border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12)">
+      ${stat(p?p.wins:'-','승')}${stat(p?p.losses:'-','패')}${stat(p?p.draws:'-','무')}${stat(p?p.games:'-','경기')}${stat(p?rate+'%':'-','승률')}
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+      <b style="font-size:14px">🏅 칭호</b><small style="opacity:.75">${got} / ${items.length}</small>
+    </div>
+    <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.12);margin:7px 0 12px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#ffca28,#ffe082)"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${items.length?items.map(x=>`<div style="padding:8px 9px;border-radius:10px;text-align:left;font-size:12px;${x.ok?'background:rgba(255,202,40,.16);border:1px solid rgba(255,202,40,.55)':'background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);opacity:.5'}">${x.ok?x.ic:'🔒'} ${x.n}</div>`).join(''):'<p class="dim" style="grid-column:1/-1">칭호 정보가 없어요.</p>'}</div>
+  </div>
+  <div style="display:flex;gap:8px;width:min(380px,96%);margin-top:10px"><button class="s" data-a="dbrank" data-id="${DB.rankTab||'all'}" style="width:100%">← 순위표</button><button class="s" data-a="back" style="width:100%">홈으로</button></div>`)}
 
 async function dbFriends(){
   if(!DB.ready||!DB.profile){nicknameScreen();return}
